@@ -1,0 +1,12 @@
+#pragma once
+#include "core/layout.h"
+#include "game/image.h"
+
+enum class Style { ring, ringWithLimitSign };
+
+// Installs the two minimap hooks. False (and nothing changed) if any address does not hold
+// the expected code. The hooks stay until the game exits.
+bool modStart(const ImageInfo& image, Style style, const Margins& margins);
+
+// Safe from any thread, any time.
+void modSetMargins(const Margins& margins);

@@ -1,0 +1,116 @@
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+
+#include "core/gauge.h"
+#include "drawing_reader.h"
+
+namespace {
+
+// Everything painted, strokes included, stays inside the widget's box.
+void expectInside(const Drawing& d) {
+  for (const auto& p : readDrawing(d)) {
+    const float pad = p.stroke ? d.strokes[p.stroke - 1].width / 40 : 0;
+    for (const auto& c : p.commands) {
+      const int k = c.op == 'Q' ? 2 : 0;
+      EXPECT_GE(c.v[k] - pad, -0.01f);
+      EXPECT_LE(c.v[k] + pad, gauge::kWidth + 0.01f);
+      EXPECT_GE(c.v[k + 1] - pad, -0.01f);
+      EXPECT_LE(c.v[k + 1] + pad, gauge::kHeight + 0.01f);
+    }
+  }
+}
+
+std::string svg(const Drawing& d) {
+  std::string s;
+  char b[200];
+  for (const auto& p : readDrawing(d)) {
+    const std::uint32_t f = p.fill ? d.fills[p.fill - 1] : 0;
+    const std::uint32_t k = p.stroke ? d.strokes[p.stroke - 1].argb : 0;
+    std::snprintf(b, sizeof b, "<path fill='#%06x' fill-opacity='%.3f' stroke='#%06x' "
+                  "stroke-opacity='%.3f' stroke-width='%.2f' d='", f & 0xFFFFFF,
+                  (f >> 24) / 255.0, k & 0xFFFFFF, (k >> 24) / 255.0,
+                  p.stroke ? d.strokes[p.stroke - 1].width / 20 : 0);
+    s += b;
+    for (const auto& c : p.commands) {
+      if (c.op == 'Q')
+        std::snprintf(b, sizeof b, "Q%.2f %.2f %.2f %.2f", c.v[0], c.v[1], c.v[2], c.v[3]);
+      else
+        std::snprintf(b, sizeof b, "%c%.2f %.2f", c.op, c.v[0], c.v[1]);
+      s += b;
+    }
+    s += "'/>\n";
+  }
+  return s;
+}
+
+}  // namespace
+
+TEST(Gauge, SignIsOnlyPaintedWhenOut) {
+  const auto hidden = gauge::draw({.mph = 40, .limitMph = 45, .signOut = 0});
+  EXPECT_EQ(hidden, gauge::draw({.mph = 40}));
+  EXPECT_EQ(hidden.fills.size(), 1u);  // the disc alone
+  EXPECT_EQ(gauge::draw({.mph = 40, .limitMph = 45, .signOut = 1}).fills.size(), 2u);
+}
+
+TEST(Gauge, RingFillsWithSpeedAndTurnsPinkOverTheLimit) {
+  EXPECT_EQ(gauge::draw({.mph = 0}).strokes.size(), 1u);  // empty track
+  EXPECT_EQ(gauge::draw({.mph = 110}).strokes.back().argb, 0xFF23E6CF);
+  EXPECT_EQ(gauge::draw({.mph = 31, .over = true}).strokes.back().argb, 0xFFFF5F98);
+  EXPECT_EQ(gauge::draw({.mph = 120}), gauge::draw({.mph = 250}));
+}
+
+TEST(Gauge, SignLetteringClearsTheRingAndThePlatesEdge) {
+  for (int limit = 5; limit <= 120; limit += 5) {
+    const auto d = gauge::draw({30, limit, 1});
+    for (const auto& p : readDrawing(d)) {
+      if (p.fill || p.stroke < 2 || p.stroke > 3) continue;  // the two lettering layers
+      const float pad = d.strokes[p.stroke - 1].width / 40;
+      for (const auto& c : p.commands) {
+        const int k = c.op == 'Q' ? 2 : 0;
+        EXPECT_GT(std::hypot(c.v[k] - gauge::kCentreX, c.v[k + 1] - gauge::kCentreY) - pad, gauge::kRadius) << limit;
+        EXPECT_GT(c.v[k] - pad, gauge::kCentreX - 93 + 1.5f) << limit;
+      }
+    }
+  }
+}
+
+TEST(Gauge, StaysInsideItsBox) {
+  for (float mph : {0.0f, 33.0f, 120.0f})
+    for (int limit : {25, 100})
+      for (float out : {0.0f, 0.5f, 1.0f}) expectInside(gauge::draw({mph, limit, out}));
+}
+
+TEST(Gauge, RepaintsOnlyForVisibleChanges) {
+  EXPECT_FALSE(gauge::looksDifferent({30, 0, 0}, {30.1f, 0, 0}));
+  EXPECT_TRUE(gauge::looksDifferent({30, 0, 0}, {30.4f, 0, 0}));
+  EXPECT_TRUE(gauge::looksDifferent({30, 0, 0, false}, {30, 0, 0, true}));
+  EXPECT_FALSE(gauge::looksDifferent({130, 0, 0}, {180, 0, 0}));
+  EXPECT_FALSE(gauge::looksDifferent({30, 35, 0}, {30, 45, 0}));
+  EXPECT_TRUE(gauge::looksDifferent({30, 35, 1}, {30, 45, 1}));
+}
+
+// For looking at: set SPEEDOMETER_PREVIEW to a file name to get a page of samples.
+TEST(Gauge, Preview) {
+  char* out = nullptr;
+  std::size_t n = 0;
+  if (_dupenv_s(&out, &n, "SPEEDOMETER_PREVIEW") != 0 || !out) GTEST_SKIP();
+  std::ofstream f(out);
+  std::free(out);
+  f << "<body style='background:#5d7f6a;margin:12px'><style>svg{width:441px;margin:6px;"
+       "stroke-linecap:round;stroke-linejoin:round}text{font-family:Arial;font-weight:700;"
+       "font-weight:400;fill:#f9f9f9;text-anchor:middle;dominant-baseline:central}</style>";
+  const gauge::Look looks[]{{0, 0, 0},     {57, 0, 0},      {104, 0, 0},   {31, 35, 0.35f},
+                            {33, 35, 0.7f}, {41, 45, 1},     {88, 70, 1, true}, {108, 100, 1, true},
+                            {62, 65, 1},    {29, 30, 1},     {18, 20, 1},   {47, 0, 0, true}};
+  for (const auto& l : looks)
+    f << "<svg viewBox='0 0 " << gauge::kWidth << ' ' << gauge::kHeight << "'>"
+      << svg(gauge::draw(l)) << "<text x='96' y='" << gauge::kCentreY - gauge::kNumberRise
+      << "' font-size='" << (l.mph > 99 ? gauge::kWideNumberPoints : gauge::kNumberPoints) << "'>"
+      << std::lround(l.mph) << "</text><text x='96' y='" << gauge::kCentreY + gauge::kUnitDrop
+      << "' font-size='" << gauge::kUnitPoints << "' opacity='.82'>mph</text></svg>";
+}
