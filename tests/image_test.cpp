@@ -39,29 +39,50 @@ TEST(Image, RejectsMalformedHeaders) {
   EXPECT_FALSE(imageMatches(bad));
 }
 
-TEST(Image, CodeMayOnlyDifferByARunnersThreadStorageCall) {
-  int rewritten = 0;
+TEST(Image, EveryByteOfTheCodeCounts) {
   for (const rva::Fn& f : rva::kAll) {
     EXPECT_TRUE(codeMatches(f.bytes, f.bytes));
-    // What VODKA and Larp More Better do to `mov reg, gs:[58h]` (nine bytes).
-    rva::Bytes16 live = f.bytes;
-    constexpr std::uint8_t kCall[]{0xE8, 0x12, 0x34, 0x56, 0x78, 0x0F, 0x1F, 0x40, 0x00};
-    std::size_t at = live.size();
-    for (std::size_t i = 0; i + 2 < live.size() && at == live.size(); ++i)
-      if (live[i] == 0x65 && (live[i + 1] & 0xFB) == 0x48 && live[i + 2] == 0x8B) at = i;
-    if (at < live.size()) ++rewritten;
-    for (std::size_t i = at; i < live.size(); ++i) live[i] = kCall[i - at];
-    EXPECT_TRUE(codeMatches(live, f.bytes)) << std::hex << f.rva;
-    // Any other change is refused: a hook at the entry, or a different byte anywhere before.
-    live[0] = 0xE9 ^ (f.bytes[0] == 0xE9 ? 1 : 0);
-    EXPECT_FALSE(codeMatches(live, f.bytes)) << std::hex << f.rva;
     for (std::size_t i = 0; i < f.bytes.size(); ++i) {
-      live = f.bytes;
+      rva::Bytes16 live = f.bytes;
       live[i] ^= 0x01;
       EXPECT_FALSE(codeMatches(live, f.bytes)) << std::hex << f.rva << ' ' << i;
     }
+    rva::Bytes16 hooked = f.bytes;  // a jump at the entry
+    hooked[0] = 0xE9;
+    hooked[1] ^= 0x55;
+    EXPECT_FALSE(codeMatches(hooked, f.bytes)) << std::hex << f.rva;
   }
-  EXPECT_EQ(rewritten, 2);  // entering and leaving a heap
+}
+
+// What the runners' loaders write over the two heap functions, worked out from their source.
+TEST(Image, AllowsTheRunnersThreadStorageChanges) {
+  using Code = std::vector<std::uint8_t>;
+  const auto with = [](const rva::Fn& f, std::size_t at, const Code& code) {
+    rva::Bytes16 live = f.bytes;
+    for (std::size_t i = 0; i < code.size() && at + i < live.size(); ++i) live[at + i] = code[i];
+    return live;
+  };
+  const Code call{0xE8, 0x12, 0x34, 0x56, 0x78, 0x0F, 0x1F, 0x40, 0x00};
+  const Code zero{0xB8, 0, 0, 0, 0, 0x90};
+  for (const auto& [f, at] : {std::pair{rva::kHeapEnter, 7}, std::pair{rva::kHeapLeave, 5}}) {
+    // VODKA, Vodka Continued (Legacy), and Larp More Better's plain form.
+    EXPECT_TRUE(codeMatches(with(f, at + 6, call), f.bytes));
+    // Larp More Better with the index known to be 0.
+    auto live = with(f, at, zero);
+    EXPECT_TRUE(codeMatches(live, f.bytes));
+    for (std::size_t i = 0; at + 6 + i < live.size() && i < call.size(); ++i) live[at + 6 + i] = call[i];
+    EXPECT_TRUE(codeMatches(live, f.bytes));
+    // Not just anything goes there.
+    EXPECT_FALSE(codeMatches(with(f, at, {0x90, 0x90}), f.bytes));
+    EXPECT_FALSE(codeMatches(with(f, at, {0xB8, 1, 0, 0, 0, 0x90}), f.bytes));
+    EXPECT_FALSE(codeMatches(with(f, at + 6, {0xE9}), f.bytes));
+    EXPECT_FALSE(codeMatches(with(f, 0, {0xEB, 0x1A}), f.bytes));
+  }
+  // Larp More Better 0.9.1 by default: the first check skipped, and the second one's load moved up.
+  EXPECT_TRUE(codeMatches(with(rva::kHeapEnter, 7, {0xEB, 0x1A, 0x66, 0x0F, 0x1F, 0x84, 0, 0, 0}),
+                          rva::kHeapEnter.bytes));
+  EXPECT_TRUE(codeMatches(with(rva::kHeapLeave, 5, {0x65, 0x48, 0x8B, 0x04, 0x25, 0x58, 0, 0, 0, 0x48, 0x8B}),
+                          rva::kHeapLeave.bytes));
 }
 
 TEST(Image, FindTitleImageReturnsNothingOnHost) {

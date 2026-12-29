@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <thread>
 
@@ -72,14 +74,27 @@ bool imageMatches(std::span<const std::byte> h, std::uintptr_t actualBase) {
 }
 
 bool codeMatches(std::span<const std::uint8_t, 16> live, std::span<const std::uint8_t, 16> expected) {
-  for (std::size_t i = 0; i < expected.size(); ++i) {
-    if (live[i] == expected[i]) continue;
-    const bool threadLoad = i + 2 < expected.size() && expected[i] == 0x65 &&
-                            (expected[i + 1] == 0x48 || expected[i + 1] == 0x4C) &&
-                            expected[i + 2] == 0x8B;
-    return threadLoad && live[i] == 0xE8;  // the rest is the call's own address
-  }
-  return true;
+  constexpr std::size_t kIndexLoad = 6;  // mov eax, [_tls_index]
+  const auto same = [&](std::size_t from, std::size_t to) {
+    return std::equal(live.begin() + from, live.begin() + to, expected.begin() + from);
+  };
+  const auto threadLoad = [](std::span<const std::uint8_t, 16> code, std::size_t at) {
+    return at + 3 <= code.size() && code[at] == 0x65 &&
+           (code[at + 1] == 0x48 || code[at + 1] == 0x4C) && code[at + 2] == 0x8B;
+  };
+  // Where the function starts reading its thread's storage, if it does so this early.
+  std::size_t at = 0;
+  while (at < expected.size() && !(expected[at] == 0x8B && threadLoad(expected, at + kIndexLoad)))
+    ++at;
+  if (at == expected.size()) return same(0, at);
+  if (!same(0, at)) return false;
+  // The whole check skipped with a jump, or replaced by the load that follows it.
+  if (live[at] == 0xEB || threadLoad(live, at)) return true;
+  // Otherwise the index is still read, or known to be 0, and the load may be a call.
+  constexpr std::array<std::uint8_t, kIndexLoad> kZero{0xB8, 0, 0, 0, 0, 0x90};
+  const std::size_t load = at + kIndexLoad;
+  if (!same(at, load) && !std::equal(kZero.begin(), kZero.end(), live.begin() + at)) return false;
+  return live[load] == 0xE8 || same(load, live.size());
 }
 
 std::optional<ImageInfo> findTitleImage(std::chrono::milliseconds timeout) {

@@ -27,8 +27,9 @@ struct ImageInfo {
 // non-zero. Pass 0 for an on-disk file.
 bool imageMatches(std::span<const std::byte> header, std::uintptr_t actualBase = 0);
 
-// Whether the code at `live` is the expected code. Runners that load the game as a library
-// replace each `mov reg, gs:[58h]` with a call; that one difference is allowed.
+// Whether the code at `live` is the expected code. Runners that load the game as a library have
+// to change how it finds its thread's storage (`mov eax, [_tls_index]; mov reg, gs:[58h]`).
+// Only the forms VODKA, Vodka Continued and Larp More Better write there are allowed.
 bool codeMatches(std::span<const std::uint8_t, 16> live, std::span<const std::uint8_t, 16> expected);
 
 // Walks VirtualQuery regions and returns the first committed MZ image that is

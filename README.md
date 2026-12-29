@@ -19,8 +19,8 @@ There are two versions. Pick one:
    | Runner | Folder |
    | --- | --- |
    | Darner | `%LOCALAPPDATA%\darner\mods` |
-   | VODKA | in the launcher: **Mods > Folders > Open folder** |
-   | Larp More Better | the `mods` folder next to the launcher (make it if it is missing) |
+   | Vodka Continued | in the launcher: **Mods > Folders > Open folder** |
+   | Larp More Better | the `mods` folder next to `larp-launcher.exe` (make it if it is missing) |
 
 4. Start the game and get in a car.
 
@@ -35,9 +35,10 @@ nothing.
 
 | Runner | Status |
 | --- | --- |
-| Darner | Works. Version 0.3.0 was tested in game; 0.3.1 only changes the start-up checks. |
-| VODKA | Should work from 0.3.1. Not tested in game yet. |
-| Larp More Better | Should work from 0.3.1. Not tested in game yet. |
+| Darner | Works. Version 0.3.0 was tested in game; later versions only change the start-up checks. |
+| Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
+| Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
+| VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
 | PengVIn | Does not work. PengVIn runs on Linux and this is a Windows mod. |
 
 If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It says why.
