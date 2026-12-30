@@ -35,11 +35,11 @@ TEST(Config, DefaultFileMeansTheDefaults) {
   TempDir t;
   const auto ini = t.dir / "Speedometer.ini";
   EXPECT_EQ(loadConfig(ini), Settings{});  // no file yet
-  writeDefaultConfig(ini);
+  writeDefaultConfig(ini, true);
   ASSERT_TRUE(std::filesystem::exists(ini));
   EXPECT_EQ(loadConfig(ini), Settings{});
   const std::string first = contents(ini);
-  writeDefaultConfig(ini);  // nothing is missing from it
+  writeDefaultConfig(ini, true);  // nothing is missing from it
   EXPECT_EQ(contents(ini), first);
 }
 
@@ -66,7 +66,7 @@ TEST(Config, AnOlderFileGetsTheNewSettingsAndKeepsItsOwn) {
   const auto ini = t.dir / "Speedometer.ini";
   std::filesystem::create_directories(t.dir);
   std::ofstream(ini) << "; mine\n[Speedometer]\nMarginRight=40\n; note\nMarginBottom=20\nSimple=1\n";
-  writeDefaultConfig(ini);
+  writeDefaultConfig(ini, true);
   EXPECT_EQ(loadConfig(ini), (Settings{.margins = {40, 20}, .simple = true}));
   const std::string s = contents(ini);
   for (const char* part : {"; mine", "; note", "MarginRight=40", "Simple=1", "Units=mph", "LimitPopup=1", "UpdateRate=instant"})
@@ -77,7 +77,7 @@ TEST(Config, AnOlderFileGetsTheNewSettingsAndKeepsItsOwn) {
 TEST(Config, WhatThePhoneAppSavesIsReadBack) {
   TempDir t;
   const auto ini = t.dir / "Speedometer.ini";
-  writeDefaultConfig(ini);
+  writeDefaultConfig(ini, true);
   WritePrivateProfileStringW(L"Speedometer", L"MarginRight", L"12", ini.c_str());
   for (const std::uint32_t ms : {0u, 1000u, 2000u})
     for (const bool on : {false, true}) {
@@ -87,4 +87,16 @@ TEST(Config, WhatThePhoneAppSavesIsReadBack) {
       EXPECT_EQ(loadConfig(ini), s);
     }
   EXPECT_NE(contents(ini).find("; mph or kmh"), std::string::npos);  // the comments stay
+}
+
+TEST(Config, AVersionWithFixedUnitsDoesNotOfferThem) {
+  TempDir t;
+  const auto ini = t.dir / "Speedometer.ini";
+  writeDefaultConfig(ini, false);
+  EXPECT_EQ(contents(ini).find("Units"), std::string::npos);
+  EXPECT_EQ(loadConfig(ini), Settings{});
+  writeDefaultConfig(ini, false);
+  EXPECT_EQ(contents(ini).find("Units"), std::string::npos);
+  writeDefaultConfig(ini, true);  // changed to the version with the phone app
+  EXPECT_NE(contents(ini).find("Units=mph"), std::string::npos);
 }

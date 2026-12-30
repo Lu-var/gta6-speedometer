@@ -19,7 +19,6 @@ struct View {
   Settings settings;
   Spot spot = Spot::mph;
   bool warning = false;
-  bool hasLimitSign = true;
   float signOut = 0;  // of the sign in the preview, 0..1
 
   bool operator==(const View&) const = default;

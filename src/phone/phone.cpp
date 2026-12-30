@@ -265,7 +265,6 @@ void runApp(UiSide& ui, std::uint64_t now) {
   ui.screen.draw({.settings = ui.app.settings(),
                   .spot = ui.app.spot(),
                   .warning = ui.app.warning(),
-                  .hasLimitSign = ui.app.hasLimitSign(),
                   .signOut = 1 - rest * rest * rest});
 }
 
@@ -358,7 +357,7 @@ bool phoneStart(const ImageInfo& image, const PhoneHost& host) {
                             gameFn<void* (*)(std::uint64_t, std::uint64_t)>(rva::kHeapAlloc),
                             &drawnShapeAdopt, &drawnShapeSet, &drawnShapeAlive},
                   [](const std::string& s) { logLine(s); }),
-      PhoneApp(host.hasLimitSign), PhoneKeys{}});
+      PhoneApp{}, PhoneKeys{}});
   gScript.heap = {&newObject,
                   [] { return gCollections.load(); },
                   gBase + phone_rva::kYoungSpace,

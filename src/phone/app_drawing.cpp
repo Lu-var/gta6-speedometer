@@ -222,7 +222,7 @@ Drawing draw(Piece piece, const View& v) {
   ShapePainter p;
   p.place(0, 0, kScale);
   const Settings& s = v.settings;
-  const bool usable = v.hasLimitSign && !s.simple;
+  const bool usable = !s.simple;
   switch (piece) {
     case Piece::background: wholeScreen(p, kPage); break;
     case Piece::header: header(p, v); break;
@@ -237,9 +237,7 @@ Drawing draw(Piece piece, const View& v) {
       break;
     case Piece::popup:
       toggle(p, kPopup, u"Speed limit popup",
-             !v.hasLimitSign ? u"Not in this version"
-             : s.simple      ? u"Needs the full speedometer"
-                             : u"Slides out near or over the limit",
+             s.simple ? u"Needs the full speedometer" : u"Slides out near or over the limit",
              s.limitPopup, usable, v.spot == Spot::popup);
       break;
     case Piece::simple:

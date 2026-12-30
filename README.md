@@ -3,17 +3,22 @@
 A speed ring in **mph** or **km/h** in the bottom right corner of the minimap while you drive. The bar turns pink
 when you go over the road's speed limit.
 
-There are two versions. Pick one:
+There are five versions. Pick one:
 
-| Download | What you get |
-| --- | --- |
-| `SpeedometerLimit.zip` | the speed ring, and a speed limit sign that slides out when you are within 5 mph of the limit or over it |
-| `Speedometer.zip` | the speed ring only |
+| Download | Units | Speed limit sign | Settings app on the in-game phone |
+| --- | --- | --- | --- |
+| `SpeedometerPhone.zip` | mph or km/h, you switch | yes, you can turn it off | yes |
+| `SpeedometerLimit.zip` | mph | yes | no |
+| `Speedometer.zip` | mph | no | no |
+| `SpeedometerKmhLimit.zip` | km/h | yes | no |
+| `SpeedometerKmh.zip` | km/h | no | no |
+
+The speed limit sign slides out when you are within 5 mph (8 km/h) of the limit or over it.
 
 ## Install
 
 1. Close the game.
-2. Download one of the two zips from the [latest release](../../releases/latest) and open it.
+2. Download one of the five zips from the [latest release](../../releases/latest) and open it.
 3. Copy the `.asi` file into your runner's `mods` folder:
 
    | Runner | Folder |
@@ -24,7 +29,8 @@ There are two versions. Pick one:
 
 4. Start the game and get in a car.
 
-Use only one of the two versions at a time.
+Use only one version at a time. When you change to another version, delete the old `.asi` file first. If two are
+installed, only one of them works.
 
 **To remove it,** delete the `.asi` file. Your saves are never touched.
 
@@ -35,7 +41,7 @@ nothing.
 
 | Runner | Status |
 | --- | --- |
-| Darner | Works. The version with the sign was tested in game, 0.5.0 with the phone app included. |
+| Darner | Works. The version with the phone app (0.5.0) was tested in game. The other four are the same speedometer without the app; the km/h ones and the ones without the sign were not tested in game as separate files yet. |
 | Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
 | Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
 | VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
@@ -53,7 +59,7 @@ If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It
 
 ### On the in-game phone
 
-Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, the speed limit
+Only in `SpeedometerPhone`. Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, the speed limit
 popup, the simplified speedometer and how often the speed updates. Changes work at once and are saved.
 
 Use the arrows or the d-pad to move, Space, Enter, left click or A to choose, and Backspace, Esc, right click or B to
@@ -61,15 +67,15 @@ go back. The battery warning is only for show: the mod does not touch your phone
 
 If the app cannot be added, the speedometer still works and the log says why.
 
-### In a file
+### In a file (every version)
 
 The first run creates `Speedometer\Speedometer.ini` in the `mods` folder. Saving the file changes the
 speedometer while you play.
 
 | Setting | Values | What it does |
 | --- | --- | --- |
-| `Units` | `mph` (normal), `kmh` | Changes the speed and the limit sign. Limits are converted exactly, so 70 mph shows as 113. |
-| `LimitPopup` | `1` (normal), `0` | `0` keeps the speed limit sign away. The bar still turns pink over the limit. Only in the version with the sign. |
+| `Units` | `mph` (normal), `kmh` | Changes the speed and the limit sign. Limits are converted exactly, so 70 mph shows as 113. Only in `SpeedometerPhone`; the other versions keep their own units. |
+| `LimitPopup` | `1` (normal), `0` | `0` keeps the speed limit sign away. The bar still turns pink over the limit. Only in the versions with the sign. |
 | `Simple` | `0` (normal), `1` | `1` shows only the speed as text, like "57 mph", without the ring and the sign. |
 | `UpdateRate` | `instant` (normal), `1s`, `2s` | How often the speed changes. |
 | `MarginRight`, `MarginBottom` | `-1` (normal), `0` to `4000` | Distance from the minimap's edge in the game's UI units. |
@@ -86,7 +92,7 @@ The speed limit is the one the game stores for the road you are on, rounded to 5
 no limit of their own, so the last one is kept for 3 seconds.
 
 If the ring cannot be added or never appears, the mod writes "57 mph" into the idle altimeter text
-instead. It hooks two functions for the speedometer and seven for the phone app, and refuses to start if any function it uses does not hold the code
+instead. It hooks two functions for the speedometer and, in `SpeedometerPhone`, seven for the phone app, and refuses to start if any function it uses does not hold the code
 it expects.
 
 ## Build it yourself
@@ -95,7 +101,7 @@ You need the Visual Studio 2022 Build Tools (C++) and CMake 3.28 or newer.
 
     powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Config Release
 
-The two `.asi` files end up in `build\Release`.
+The five `.asi` files end up in `build\Release`. `tools\package.ps1` packs them into zips in `dist`.
 
 ## Credits
 

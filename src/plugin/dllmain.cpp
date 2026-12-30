@@ -3,22 +3,53 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <string>
 #include <thread>
 
 #include "game/image.h"
 #include "game/mod.h"
+#ifdef SPEEDOMETER_PHONE
 #include "phone/phone.h"
+#endif
 #include "plugin/config.h"
 #include "plugin/log.h"
 
 namespace {
 
-// Two builds of the same mod; see CMakeLists.txt.
-#ifdef SPEEDOMETER_LIMIT_SIGN
+// Five builds of the same mod; see CMakeLists.txt.
+#ifdef SPEEDOMETER_PHONE
+constexpr bool kPhone = true;
+#else
+constexpr bool kPhone = false;
+#endif
+#if defined(SPEEDOMETER_PHONE) || defined(SPEEDOMETER_LIMIT_SIGN)
 constexpr Style kStyle = Style::ringWithLimitSign;
 #else
 constexpr Style kStyle = Style::ring;
 #endif
+#ifdef SPEEDOMETER_KMH
+constexpr Units kUnits = Units::kmh;
+#else
+constexpr Units kUnits = Units::mph;
+#endif
+
+// Without the phone app the units are the version's own, whatever the ini says.
+Settings load(const std::filesystem::path& ini) {
+  Settings s = loadConfig(ini);
+  if (!kPhone) s.units = kUnits;
+  return s;
+}
+
+std::string versionName() {
+  const std::string sign = kStyle == Style::ring ? "without" : "with";
+  return kPhone ? "phone app" : (kUnits == Units::kmh ? "km/h, " : "mph, ") + sign + " speed limit";
+}
+
+// Two versions in one game would both change the minimap: the first one wins.
+bool onlyOne() {
+  const std::wstring name = L"Local\\SpeedometerMod-" + std::to_wstring(GetCurrentProcessId());
+  return CreateMutexW(nullptr, FALSE, name.c_str()) && GetLastError() != ERROR_ALREADY_EXISTS;
+}
 
 std::filesystem::path iniPath() {
   HMODULE self = nullptr;
@@ -33,15 +64,26 @@ std::filesystem::path iniPath() {
 
 std::atomic<bool> gSave{false};  // the phone app changed the settings
 
+#ifdef SPEEDOMETER_PHONE
 void changeSettings(const Settings& s) {
   modSetSettings(s);
   gSave = true;
 }
 
+void startPhone(const ImageInfo& image) {
+  std::thread([image] { phoneStart(image, {&modSettings, &changeSettings}); }).detach();
+}
+#else
+void startPhone(const ImageInfo&) {}
+#endif
+
 DWORD WINAPI worker(LPVOID) {
   using namespace std::chrono_literals;
-  logLine(kStyle == Style::ring ? "Speedometer 0.5.0 loaded: ring"
-                                : "Speedometer 0.5.0 loaded: ring with speed limit sign");
+  logLine("Speedometer 0.5.0 loaded: " + versionName());
+  if (!onlyOne()) {
+    logLine("another version of Speedometer is installed too: this one does nothing. Keep one .asi");
+    return 0;
+  }
   const auto img = findTitleImage(120s);
   if (!img) {
     logLine("GTA VI 1.0.2.1 not found: mod idle");
@@ -54,12 +96,10 @@ DWORD WINAPI worker(LPVOID) {
     return 0;
   }
   const std::filesystem::path ini = iniPath();
-  writeDefaultConfig(ini);
-  if (!modStart(*img, kStyle, loadConfig(ini))) return 0;
+  writeDefaultConfig(ini, kPhone);
+  if (!modStart(*img, kStyle, load(ini))) return 0;
 
-  std::thread([image = *img] {
-    phoneStart(image, {kStyle == Style::ringWithLimitSign, &modSettings, &changeSettings});
-  }).detach();
+  startPhone(*img);
 
   // Pick up edits to the ini while the game runs, and write what the phone app changed.
   std::error_code ec;
@@ -74,7 +114,7 @@ DWORD WINAPI worker(LPVOID) {
     const auto now = std::filesystem::last_write_time(ini, ec);
     if (ec || now == seen) continue;
     seen = now;
-    modSetSettings(loadConfig(ini));
+    modSetSettings(load(ini));
     logLine("ini reloaded");
   }
 }

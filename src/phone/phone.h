@@ -3,7 +3,6 @@
 #include "game/image.h"
 
 struct PhoneHost {
-  bool hasLimitSign;
   Settings (*settings)();
   void (*change)(const Settings&);  // the player changed them; called on the game's UI thread
 };

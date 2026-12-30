@@ -6,7 +6,7 @@
 namespace {
 
 struct Player {
-  PhoneApp app{true};
+  PhoneApp app;
   Player& go(std::initializer_list<Button> list) {
     for (const Button b : list) last = app.press(b);
     return *this;
@@ -52,9 +52,6 @@ TEST(PhoneApp, SimplifiedTurnsThePopupRowOff) {
   EXPECT_FALSE(p.app.popupUsable());
   p.go({U});
   EXPECT_EQ(p.app.spot(), Spot::mph);  // past the popup row
-  PhoneApp ringOnly{false};
-  ringOnly.press(D);
-  EXPECT_EQ(ringOnly.spot(), Spot::simple);
 }
 
 TEST(PhoneApp, OnlyComingBackToInstantWarns) {

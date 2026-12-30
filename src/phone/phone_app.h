@@ -14,8 +14,6 @@ enum class Spot : std::uint8_t {
 // The settings page: what the buttons do to the settings and the focus. No drawing, no game.
 class PhoneApp {
  public:
-  explicit PhoneApp(bool hasLimitSign) : hasLimitSign_(hasLimitSign) {}
-
   void open(const Settings& now);
   // The settings changed elsewhere (the ini file).
   void sync(const Settings& now);
@@ -29,8 +27,7 @@ class PhoneApp {
   const Settings& settings() const { return settings_; }
   Spot spot() const { return spot_; }
   bool warning() const { return warning_; }
-  bool hasLimitSign() const { return hasLimitSign_; }
-  bool popupUsable() const { return hasLimitSign_ && !settings_.simple; }
+  bool popupUsable() const { return !settings_.simple; }
 
  private:
   void move(int rows, int columns);
@@ -40,5 +37,4 @@ class PhoneApp {
   Settings settings_;
   Spot spot_ = Spot::mph;
   bool warning_ = false;
-  bool hasLimitSign_;
 };

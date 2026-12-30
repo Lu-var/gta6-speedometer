@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cwctype>
 #include <fstream>
+#include <span>
 #include <string>
 #include <system_error>
 
@@ -35,27 +36,26 @@ bool readSwitch(const std::filesystem::path& ini, const wchar_t* key, bool norma
   return normal;
 }
 
-void addMissing(const std::filesystem::path& ini) {
+void addMissing(const std::filesystem::path& ini, bool withUnits) {
   constexpr const wchar_t* kNew[][2]{
       {L"Units", L"mph"}, {L"LimitPopup", L"1"}, {L"Simple", L"0"}, {L"UpdateRate", L"instant"}};
-  for (const auto& [key, value] : kNew)
+  for (const auto& [key, value] : std::span(kNew).subspan(withUnits ? 0 : 1))
     if (read(ini, key, L"?") == L"?") WritePrivateProfileStringW(kSection, key, value, ini.c_str());
 }
 
 }  // namespace
 
-void writeDefaultConfig(const std::filesystem::path& ini) {
+void writeDefaultConfig(const std::filesystem::path& ini, bool withUnits) {
   std::error_code ec;
   const bool exists = std::filesystem::exists(ini, ec);
   if (ec) return;
-  if (exists) return addMissing(ini);
+  if (exists) return addMissing(ini, withUnits);
   std::filesystem::create_directories(ini.parent_path(), ec);
   std::ofstream f(ini, std::ios::binary);
   f << "; Speedometer settings. Saving this file changes them while you play.\r\n"
        "[Speedometer]\r\n"
-       "; mph or kmh\r\n"
-       "Units=mph\r\n"
-       "; 1 = the speed limit sign slides out near the limit, 0 = never.\r\n"
+    << (withUnits ? "; mph or kmh\r\nUnits=mph\r\n" : "")
+    << "; 1 = the speed limit sign slides out near the limit, 0 = never.\r\n"
        "; The version without the sign ignores this.\r\n"
        "LimitPopup=1\r\n"
        "; 1 = only the speed as text, without the ring and the sign.\r\n"

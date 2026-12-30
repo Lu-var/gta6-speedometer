@@ -39,13 +39,17 @@ add_library(sp_mod STATIC
 target_include_directories(sp_mod PUBLIC src)
 target_link_libraries(sp_mod PUBLIC minhook user32)
 
-# The same mod twice: the ring alone, and the ring with the speed limit sign.
-foreach(name Speedometer SpeedometerLimit)
+# The same mod in five versions. SpeedometerPhone has the settings app on the in-game phone; the
+# others are fixed to mph or km/h, with or without the speed limit sign.
+foreach(name SpeedometerPhone Speedometer SpeedometerLimit SpeedometerKmh SpeedometerKmhLimit)
   add_library(${name} SHARED src/plugin/dllmain.cpp)
   target_link_libraries(${name} PRIVATE sp_mod)
   set_target_properties(${name} PROPERTIES SUFFIX ".asi" PREFIX "")
 endforeach()
+target_compile_definitions(SpeedometerPhone PRIVATE SPEEDOMETER_PHONE)
 target_compile_definitions(SpeedometerLimit PRIVATE SPEEDOMETER_LIMIT_SIGN)
+target_compile_definitions(SpeedometerKmh PRIVATE SPEEDOMETER_KMH)
+target_compile_definitions(SpeedometerKmhLimit PRIVATE SPEEDOMETER_KMH SPEEDOMETER_LIMIT_SIGN)
 
 enable_testing()
 add_executable(sp_tests tests/image_test.cpp tests/hookset_test.cpp tests/speed_test.cpp

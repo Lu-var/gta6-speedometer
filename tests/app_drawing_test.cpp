@@ -30,7 +30,7 @@ std::vector<View> views() {
 
 TEST(Font, HasEveryCharacterTheAppShows) {
   for (const char16_t c : std::u16string_view(
-           u"Speedometer Units mph km/h Speed limit popup Not in this version Needs the full "
+           u"Speedometer Units mph km/h Speed limit popup Needs the full "
            u"speedometer Slides out near or over the limit Simplified speedometer Just your speed, "
            u"no ring Speed update rate Instant 1 s 2 s Battery drain Instant checks your speed "
            u"constantly and drains your phone’s battery faster. Keep Use 0123456789"))

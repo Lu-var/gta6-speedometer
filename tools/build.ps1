@@ -3,7 +3,7 @@
  Usage (from anywhere):  powershell -File tools\build.ps1 [-Config Debug|Release] [-NoTest]
  Runs vcvars64 (VS 2022 Build Tools), configures "Ninja Multi-Config" into
  <repo>\build, builds the chosen config, then runs ctest unless -NoTest.
- Output: build\<Config>\Speedometer.asi
+ Output: build\<Config>\Speedometer*.asi, the five versions
 #>
 param([string]$Config = 'Debug', [switch]$NoTest)
 $ErrorActionPreference = 'Stop'
