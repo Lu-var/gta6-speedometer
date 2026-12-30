@@ -1,3 +1,6 @@
+<img width="2559" height="1439" alt="image" src="https://github.com/user-attachments/assets/7706bdaa-2fbc-4053-bce5-7dc0a5e641ff" />
+
+
 # GTA 6 Speedometer
 
 A speed ring in **mph** or **km/h** in the bottom right corner of the minimap while you drive. The bar turns pink
