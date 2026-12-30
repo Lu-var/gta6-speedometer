@@ -72,3 +72,20 @@ TEST(ShapePath, TextIsCentredAndUnknownLettersAreSkipped) {
   EXPECT_NEAR(top, 10, 0.01);
   EXPECT_NEAR(bottom, 30, 0.01);
 }
+
+TEST(ShapePainter, PlacesAndScalesWhatComesAfter) {
+  ShapePainter p;
+  p.layer(0, 0xFF000000, 3);
+  p.place(100, 50, 2);
+  p.layer(0, 0xFF000000, 3);
+  p.move(1, 2);
+  p.cubic(1, 5, 4, 8, 7, 8);
+  const Drawing d = p.finish();
+  EXPECT_EQ(d.strokes[1].width, 2 * d.strokes[0].width);
+  const auto c = readDrawing(d).at(0).commands;
+  EXPECT_FLOAT_EQ(c.front().v[0], 102);
+  EXPECT_FLOAT_EQ(c.front().v[1], 54);
+  EXPECT_NEAR(c.back().v[2], 114, 0.001f);
+  EXPECT_NEAR(c.back().v[3], 66, 0.001f);
+  EXPECT_NEAR(c[1].v[0], c[0].v[0], 0.1f);  // leaves straight down, as the curve does
+}

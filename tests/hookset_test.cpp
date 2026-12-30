@@ -82,3 +82,28 @@ TEST(HookSet, Phase2FailureRollsBackAndAllowsFreshInstall) {
   EXPECT_TRUE(hs.removeAll());
   EXPECT_EQ(img.bytes(0x1000, code.size()), code);
 }
+
+TEST(HookSet, TwoSetsWorkSideBySide) {  // the speedometer's and the phone's
+  FakeImage img;
+  const std::vector<std::uint8_t> code{0x48, 0x89, 0x5C, 0x24, 0x08, 0xB8, 1, 0, 0, 0, 0xC3};
+  img.put(0x1000, code);
+  img.put(0x2000, code);
+  const auto first = reinterpret_cast<Fn>(img.base() + 0x1000);
+  const auto second = reinterpret_cast<Fn>(img.base() + 0x2000);
+  Fn originals[2]{};
+  const auto specFor = [&](std::uint32_t rva, int i) {
+    return std::array{spec(rva, {0x48, 0x89, 0x5C, 0x24, 0x08}, reinterpret_cast<void*>(&detourFn),
+                           reinterpret_cast<void**>(&originals[i]))};
+  };
+  HookSet a, b;
+  const auto specA = specFor(0x1000, 0), specB = specFor(0x2000, 1);
+  ASSERT_TRUE(a.install(img.base(), FakeImage::kSize, specA));
+  ASSERT_TRUE(b.install(img.base(), FakeImage::kSize, specB));
+  EXPECT_EQ(first(), 2);
+  EXPECT_EQ(second(), 2);
+  EXPECT_TRUE(b.removeAll());
+  EXPECT_EQ(first(), 2);  // the other set stays
+  EXPECT_EQ(second(), 1);
+  EXPECT_TRUE(a.removeAll());
+  EXPECT_EQ(first(), 1);
+}

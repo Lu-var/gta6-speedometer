@@ -31,6 +31,11 @@ void sign(ShapePainter& p, int limit, float out) {
 
 Drawing draw(const Look& look) {
   ShapePainter p;
+  paint(p, look);
+  return p.finish();
+}
+
+void paint(ShapePainter& p, const Look& look) {
   const float out = std::clamp(look.signOut, 0.0f, 1.0f);
   if (out > 0 && look.limit > 0) sign(p, look.limit, out);
   // See-through as designed, but solid while the sign is behind it.
@@ -44,7 +49,6 @@ Drawing draw(const Look& look) {
     p.layer(0, look.over ? kPink : kTeal, kRingWidth);
     p.arc(kCentreX, kCentreY, kRingRadius, kRingRadius, kFrom, kFrom + kSweep * full);
   }
-  return p.finish();
 }
 
 bool looksDifferent(const Look& a, const Look& b) {

@@ -35,7 +35,7 @@ nothing.
 
 | Runner | Status |
 | --- | --- |
-| Darner | Works. The version with the sign was tested in game, 0.4.0 included. |
+| Darner | Works. The version with the sign was tested in game, 0.5.0 with the phone app included. |
 | Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
 | Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
 | VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
@@ -50,6 +50,18 @@ If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It
 - Off the road there is no speed limit, so there is no sign and the bar stays teal.
 
 ## Settings
+
+### On the in-game phone
+
+Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, the speed limit
+popup, the simplified speedometer and how often the speed updates. Changes work at once and are saved.
+
+Use the arrows or the d-pad to move, Space, Enter, left click or A to choose, and Backspace, Esc, right click or B to
+go back. The battery warning is only for show: the mod does not touch your phone's battery.
+
+If the app cannot be added, the speedometer still works and the log says why.
+
+### In a file
 
 The first run creates `Speedometer\Speedometer.ini` in the `mods` folder. Saving the file changes the
 speedometer while you play.
@@ -74,7 +86,7 @@ The speed limit is the one the game stores for the road you are on, rounded to 5
 no limit of their own, so the last one is kept for 3 seconds.
 
 If the ring cannot be added or never appears, the mod writes "57 mph" into the idle altimeter text
-instead. It hooks two functions, and refuses to start if any function it uses does not hold the code
+instead. It hooks two functions for the speedometer and seven for the phone app, and refuses to start if any function it uses does not hold the code
 it expects.
 
 ## Build it yourself
@@ -89,7 +101,10 @@ The two `.asi` files end up in `build\Release`.
 
 The idea of using the idle altimeter text, the player-vehicle pointer and the velocity offsets come
 from [nvianin/GTA-VI-Minimap-Speedometer](https://github.com/nvianin/GTA-VI-Minimap-Speedometer)
-(MIT). See `THIRD_PARTY_NOTICES.txt`.
+(MIT). How an app is added to the phone comes from
+[ViceHook](https://github.com/0x000NULL/vicehook) and [VISE](https://github.com/letilav0/VISE) (both MIT). The phone
+app's letters are from [Liberation Sans](https://github.com/liberationfonts/liberation-fonts) (SIL OFL 1.1). See
+`THIRD_PARTY_NOTICES.txt`.
 
 This is an unofficial fan project, not affiliated with Rockstar Games or Take-Two Interactive. It
 contains no game files.

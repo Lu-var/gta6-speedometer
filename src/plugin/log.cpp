@@ -17,7 +17,7 @@ std::filesystem::path logPath() {
   wchar_t buf[MAX_PATH * 4]{};
   DWORD n = GetModuleFileNameW(self, buf, static_cast<DWORD>(std::size(buf)));
   std::filesystem::path dir = std::filesystem::path(std::wstring(buf, n)).parent_path();
-  return dir / "Speedometer" / "Speedometer.log";
+  return dir / "Speedometer" / L"Speedometer.log";
 }
 
 }  // namespace

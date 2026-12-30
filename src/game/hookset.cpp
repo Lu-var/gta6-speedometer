@@ -47,7 +47,9 @@ bool HookSet::install(std::uintptr_t base, std::size_t imageSize,
   }
 
   // Phase 2: create everything, then enable everything; roll back on failure.
-  if (!mhOk(MH_Initialize(), "MH_Initialize")) return false;
+  const MH_STATUS st = MH_Initialize();
+  if (st != MH_ERROR_ALREADY_INITIALIZED && !mhOk(st, "MH_Initialize")) return false;
+  ownsMinHook_ = st == MH_OK;
   initialised_ = true;
   auto rollback = [this](const char* why) {
     logLine(std::string("hook install failed (") + why + "), rolling back");
@@ -60,7 +62,10 @@ bool HookSet::install(std::uintptr_t base, std::size_t imageSize,
       return rollback(("create at rva " + std::to_string(s.rva)).c_str());
     targets_.push_back(target);
   }
-  if (!mhOk(MH_EnableHook(MH_ALL_HOOKS), "MH_EnableHook")) return rollback("enable");
+  // Queued, so that the game is stopped only once for all of them.
+  for (void* t : targets_)
+    if (!mhOk(MH_QueueEnableHook(t), "MH_QueueEnableHook")) return rollback("enable");
+  if (!mhOk(MH_ApplyQueued(), "MH_ApplyQueued")) return rollback("enable");
   return true;
 }
 
@@ -93,10 +98,10 @@ std::size_t HookSet::installApis(std::span<const ApiHookSpec> specs, std::span<b
 
 bool HookSet::removeAll() {
   if (!initialised_) return true;
-  bool ok = mhOk(MH_DisableHook(MH_ALL_HOOKS), "MH_DisableHook");
-  for (void* t : targets_) ok = mhOk(MH_RemoveHook(t), "MH_RemoveHook") && ok;
+  bool ok = true;
+  for (void* t : targets_) ok = mhOk(MH_RemoveHook(t), "MH_RemoveHook") && ok;  // disables it too
   targets_.clear();
-  ok = mhOk(MH_Uninitialize(), "MH_Uninitialize") && ok;
+  if (ownsMinHook_) ok = mhOk(MH_Uninitialize(), "MH_Uninitialize") && ok;
   initialised_ = false;
   return ok;
 }

@@ -31,6 +31,7 @@ struct Look {
 };
 
 Drawing draw(const Look& look);
+void paint(ShapePainter& p, const Look& look);
 
 // Whether going from `a` to `b` is worth repainting.
 bool looksDifferent(const Look& a, const Look& b);

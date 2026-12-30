@@ -83,3 +83,13 @@ Settings loadConfig(const std::filesystem::path& ini) {
   if (isOneOf(rate, {L"2s", L"2"})) s.updateMs = 2000;
   return s;
 }
+
+void saveConfig(const std::filesystem::path& ini, const Settings& s) {
+  const auto write = [&](const wchar_t* key, const wchar_t* value) {
+    WritePrivateProfileStringW(kSection, key, value, ini.c_str());
+  };
+  write(L"Units", s.units == Units::kmh ? L"kmh" : L"mph");
+  write(L"LimitPopup", s.limitPopup ? L"1" : L"0");
+  write(L"Simple", s.simple ? L"1" : L"0");
+  write(L"UpdateRate", !s.updateMs ? L"instant" : s.updateMs == 1000 ? L"1s" : L"2s");
+}

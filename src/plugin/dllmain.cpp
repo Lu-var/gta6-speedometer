@@ -1,11 +1,13 @@
 #include <windows.h>
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <thread>
 
 #include "game/image.h"
 #include "game/mod.h"
+#include "phone/phone.h"
 #include "plugin/config.h"
 #include "plugin/log.h"
 
@@ -29,10 +31,17 @@ std::filesystem::path iniPath() {
          "Speedometer.ini";
 }
 
+std::atomic<bool> gSave{false};  // the phone app changed the settings
+
+void changeSettings(const Settings& s) {
+  modSetSettings(s);
+  gSave = true;
+}
+
 DWORD WINAPI worker(LPVOID) {
   using namespace std::chrono_literals;
-  logLine(kStyle == Style::ring ? "Speedometer 0.4.0 loaded: ring"
-                                : "Speedometer 0.4.0 loaded: ring with speed limit sign");
+  logLine(kStyle == Style::ring ? "Speedometer 0.5.0 loaded: ring"
+                                : "Speedometer 0.5.0 loaded: ring with speed limit sign");
   const auto img = findTitleImage(120s);
   if (!img) {
     logLine("GTA VI 1.0.2.1 not found: mod idle");
@@ -48,11 +57,20 @@ DWORD WINAPI worker(LPVOID) {
   writeDefaultConfig(ini);
   if (!modStart(*img, kStyle, loadConfig(ini))) return 0;
 
-  // Pick up edits to the ini while the game runs.
+  std::thread([image = *img] {
+    phoneStart(image, {kStyle == Style::ringWithLimitSign, &modSettings, &changeSettings});
+  }).detach();
+
+  // Pick up edits to the ini while the game runs, and write what the phone app changed.
   std::error_code ec;
   auto seen = std::filesystem::last_write_time(ini, ec);
   for (;;) {
     std::this_thread::sleep_for(1s);
+    if (gSave.exchange(false)) {
+      saveConfig(ini, modSettings());
+      seen = std::filesystem::last_write_time(ini, ec);
+      continue;
+    }
     const auto now = std::filesystem::last_write_time(ini, ec);
     if (ec || now == seen) continue;
     seen = now;

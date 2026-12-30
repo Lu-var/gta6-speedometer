@@ -27,6 +27,13 @@ add_library(sp_mod STATIC
   src/game/gauge_render.cpp
   src/game/ring_hud.cpp
   src/game/mod.cpp
+  src/phone/app_list.cpp
+  src/phone/app_drawing.cpp
+  src/phone/font.cpp
+  src/phone/phone.cpp
+  src/phone/phone_app.cpp
+  src/phone/phone_keys.cpp
+  src/phone/phone_screen.cpp
   src/plugin/log.cpp
   src/plugin/config.cpp)
 target_include_directories(sp_mod PUBLIC src)
@@ -45,7 +52,8 @@ add_executable(sp_tests tests/image_test.cpp tests/hookset_test.cpp tests/speed_
   tests/layout_test.cpp tests/player_vehicle_test.cpp tests/minimap_driver_test.cpp
   tests/addresses_test.cpp tests/config_test.cpp tests/shape_path_test.cpp tests/gauge_test.cpp
   tests/limit_sign_test.cpp tests/road_limit_test.cpp tests/ring_hud_test.cpp
-  tests/gauge_render_test.cpp)
+  tests/gauge_render_test.cpp tests/app_list_test.cpp
+  tests/phone_app_test.cpp tests/app_drawing_test.cpp tests/phone_screen_test.cpp)
 target_link_libraries(sp_tests PRIVATE sp_mod GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(sp_tests DISCOVERY_MODE PRE_TEST)

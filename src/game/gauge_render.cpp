@@ -3,19 +3,23 @@
 #include <array>
 #include <atomic>
 #include <cstring>
+#include <memory>
 #include <mutex>
+#include <unordered_map>
+#include <utility>
 
 #include "game/addresses.h"
+#include "game/drawn_shape.h"
 #include "game/safe_mem.h"
 
 namespace {
 
 constexpr std::size_t kSlots = 72;  // a little past the class's last entry
-constexpr std::size_t kRenderSlot = 31;
+constexpr std::size_t kDestroySlot = 0, kRenderSlot = 31;
+using Vtable = std::array<std::uintptr_t, kSlots + 1>;  // one entry of type information in front
 
 RenderFns gFns{};
-// One entry of type information sits in front.
-std::array<std::uintptr_t, kSlots + 1> gVtable{};
+Vtable gVtable{};
 std::mutex gLookMutex;
 gauge::Look gLook;
 std::atomic<std::uint32_t> gRepaints{0};
@@ -61,22 +65,68 @@ static_assert(sizeof(GameFill) == 0x10 && sizeof(GameStroke) == 0x28 && sizeof(G
 static_assert(offsetof(GamePath, fills) == 0x18 && offsetof(GamePath, strokes) == 0x30 &&
               offsetof(GamePath, commands) == 0x48 && offsetof(GamePath, commandStorage) == 0x68);
 
-void renderGauge(void* widget, void* node) {
+// The part every shape widget has; whether the shape itself is to be painted now.
+bool renderBase(void* widget, void* node) {
   gFns.widgetRender(widget, node);
   const auto* w = static_cast<const std::uint8_t*>(widget);
   std::uint32_t dirty = 0;
   std::memcpy(&dirty, w + widget::kDirty, sizeof dirty);
-  if (w[widget::kShown] != 1 || !(dirty & widget::kDirtyShape) || !gFns.nodeValid(node)) return;
+  return w[widget::kShown] == 1 && (dirty & widget::kDirtyShape) && gFns.nodeValid(node);
+}
+
+bool paint(void* node, const Drawing& drawing) {
+  void* path = makeGamePath(drawing);
+  if (!path) return false;
+  gFns.setNodePath(node, nullptr);
+  gFns.setNodePath(node, path);
+  return true;
+}
+
+void renderGauge(void* widget, void* node) {
+  if (!renderBase(widget, node)) return;
   gauge::Look look;
   {
     std::lock_guard lock(gLookMutex);
     look = gLook;
   }
-  void* path = makeGamePath(gauge::draw(look));
-  if (!path) return;
-  gFns.setNodePath(node, nullptr);
-  gFns.setNodePath(node, path);
-  gRepaints.fetch_add(1, std::memory_order_relaxed);
+  if (paint(node, gauge::draw(look))) gRepaints.fetch_add(1, std::memory_order_relaxed);
+}
+
+// ---- Shapes with any drawing ----
+
+struct Drawn {
+  std::uint64_t id = 0;
+  std::shared_ptr<const Drawing> drawing;
+};
+using DestroyFn = void* (*)(void* widget, unsigned flags);
+Vtable gDrawnVtable{};
+DestroyFn gDestroyShape = nullptr;
+std::mutex gDrawnMutex;
+std::unordered_map<std::uintptr_t, Drawn> gDrawn;
+std::uint64_t gLastId = 0;
+
+void renderDrawn(void* widget, void* node) {
+  if (!renderBase(widget, node)) return;
+  std::shared_ptr<const Drawing> drawing;
+  {
+    std::lock_guard lock(gDrawnMutex);
+    const auto it = gDrawn.find(reinterpret_cast<std::uintptr_t>(widget));
+    if (it != gDrawn.end()) drawing = it->second.drawing;
+  }
+  if (drawing) paint(node, *drawing);
+}
+
+void* destroyDrawn(void* widget, unsigned flags) {
+  {
+    std::lock_guard lock(gDrawnMutex);
+    gDrawn.erase(reinterpret_cast<std::uintptr_t>(widget));
+  }
+  return gDestroyShape(widget, flags);
+}
+
+bool copyVtable(Vtable& to, std::uintptr_t from, std::uintptr_t expectedRender) {
+  return safeCopy(to.data(), reinterpret_cast<const void*>(from - 8), sizeof to) &&
+         to[1 + kRenderSlot] == expectedRender;
 }
 
 }  // namespace
@@ -84,9 +134,7 @@ void renderGauge(void* widget, void* node) {
 bool gaugeRenderInit(const RenderFns& fns, std::uintptr_t shapeVtable,
                      std::uintptr_t expectedRender) {
   gFns = fns;
-  if (!safeCopy(gVtable.data(), reinterpret_cast<const void*>(shapeVtable - 8), sizeof gVtable) ||
-      gVtable[1 + kRenderSlot] != expectedRender)
-    return false;
+  if (!copyVtable(gVtable, shapeVtable, expectedRender)) return false;
   gVtable[1 + kRenderSlot] = reinterpret_cast<std::uintptr_t>(&renderGauge);
   return true;
 }
@@ -98,6 +146,36 @@ bool gaugeRenderAdopt(std::uintptr_t widget) {
 void gaugeRenderSet(const gauge::Look& look) {
   std::lock_guard lock(gLookMutex);
   gLook = look;
+}
+
+bool drawnShapeInit(std::uintptr_t shapeVtable, std::uintptr_t expectedRender,
+                    std::uintptr_t expectedDestroy) {
+  if (!copyVtable(gDrawnVtable, shapeVtable, expectedRender) ||
+      gDrawnVtable[1 + kDestroySlot] != expectedDestroy)
+    return false;
+  gDestroyShape = reinterpret_cast<DestroyFn>(expectedDestroy);
+  gDrawnVtable[1 + kDestroySlot] = reinterpret_cast<std::uintptr_t>(&destroyDrawn);
+  gDrawnVtable[1 + kRenderSlot] = reinterpret_cast<std::uintptr_t>(&renderDrawn);
+  return true;
+}
+
+std::uint64_t drawnShapeAdopt(std::uintptr_t widget) {
+  std::lock_guard lock(gDrawnMutex);
+  if (!writeAt(widget, reinterpret_cast<std::uintptr_t>(gDrawnVtable.data() + 1))) return 0;
+  gDrawn[widget] = {++gLastId, nullptr};
+  return gLastId;
+}
+
+void drawnShapeSet(std::uintptr_t widget, Drawing drawing) {
+  auto next = std::make_shared<const Drawing>(std::move(drawing));
+  std::lock_guard lock(gDrawnMutex);
+  if (const auto it = gDrawn.find(widget); it != gDrawn.end()) it->second.drawing = std::move(next);
+}
+
+bool drawnShapeAlive(std::uintptr_t widget, std::uint64_t id) {
+  std::lock_guard lock(gDrawnMutex);
+  const auto it = gDrawn.find(widget);
+  return it != gDrawn.end() && it->second.id == id;
 }
 
 std::uint32_t gaugeRenderCount() { return gRepaints.load(std::memory_order_relaxed); }

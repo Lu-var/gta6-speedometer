@@ -73,3 +73,18 @@ TEST(Config, AnOlderFileGetsTheNewSettingsAndKeepsItsOwn) {
     EXPECT_NE(s.find(part), std::string::npos) << part << " in\n" << s;
   EXPECT_EQ(s.find("Simple=0"), std::string::npos);
 }
+
+TEST(Config, WhatThePhoneAppSavesIsReadBack) {
+  TempDir t;
+  const auto ini = t.dir / "Speedometer.ini";
+  writeDefaultConfig(ini);
+  WritePrivateProfileStringW(L"Speedometer", L"MarginRight", L"12", ini.c_str());
+  for (const std::uint32_t ms : {0u, 1000u, 2000u})
+    for (const bool on : {false, true}) {
+      const Settings s{.margins = {12, -1}, .units = on ? Units::kmh : Units::mph,
+                       .limitPopup = !on, .simple = on, .updateMs = ms};
+      saveConfig(ini, s);
+      EXPECT_EQ(loadConfig(ini), s);
+    }
+  EXPECT_NE(contents(ini).find("; mph or kmh"), std::string::npos);  // the comments stay
+}

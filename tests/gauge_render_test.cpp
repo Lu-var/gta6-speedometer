@@ -7,6 +7,7 @@
 
 #include "drawing_reader.h"
 #include "game/addresses.h"
+#include "game/drawn_shape.h"
 #include "game/gauge_render.h"
 
 // Runs the game's own path code, from the file on disk, against the paths this mod builds.
@@ -199,4 +200,57 @@ TEST(GaugeRender, PaintsOnlyWhenShownAndDirty) {
   const auto* game = reinterpret_cast<std::uintptr_t*>(kBase + rva::kShapeVtable);
   for (int i = -1; i < 71; ++i)
     if (i != 31) EXPECT_EQ(vt[i], game[i]) << i;
+}
+
+TEST(DrawnShape, PaintsItsOwnDrawingUntilTheGameDestroysIt) {
+  if (!mapGame()) GTEST_SKIP() << "game exe not present";
+  static int destroyed = 0;
+  destroyed = 0;
+  patchJump(rva::kShapeDestroy.rva, reinterpret_cast<void*>(+[](void* w, unsigned) -> void* {
+              ++destroyed;
+              return w;
+            }));
+  EXPECT_FALSE(drawnShapeInit(kBase + rva::kShapeVtable, kBase + rva::kShapeRender.rva, kBase + 1));
+  ASSERT_TRUE(drawnShapeInit(kBase + rva::kShapeVtable, kBase + rva::kShapeRender.rva,
+                             kBase + rva::kShapeDestroy.rva));
+  std::vector<std::uint8_t> a(0x178), b(0x178);
+  const auto at = [](std::vector<std::uint8_t>& w) { return reinterpret_cast<std::uintptr_t>(w.data()); };
+  const auto call = [](std::vector<std::uint8_t>& w, int slot, void* arg) {
+    reinterpret_cast<void* (*)(void*, void*)>((*reinterpret_cast<void***>(w.data()))[slot])(w.data(), arg);
+  };
+  const auto idA = drawnShapeAdopt(at(a)), idB = drawnShapeAdopt(at(b));
+  ASSERT_TRUE(idA && idB && idA != idB);
+  for (auto* w : {&a, &b}) (*w)[widget::kShown] = 1;
+
+  a[widget::kDirty + 1] = 2;
+  gAttached = 0;
+  call(a, 31, &a);
+  EXPECT_EQ(gAttached, 0);  // nothing to paint yet
+  const auto line = [](float length) {
+    ShapePainter p;
+    p.layer(0xFF102030, 0, 0);
+    p.move(0, 0), p.line(length, 0), p.line(0, length);
+    return p.finish();
+  };
+  drawnShapeSet(at(a), line(10));
+  drawnShapeSet(at(b), line(20));
+  for (auto* w : {&a, &b}) {
+    (*w)[widget::kDirty + 1] = 2;
+    call(*w, 31, w);
+    std::vector<ReadPath> got;
+    readWithGame(gCaptured, got);
+    ASSERT_EQ(got.size(), 1u);
+    EXPECT_EQ(got[0].commands[1].v[0], w == &a ? 10 : 20);
+  }
+
+  call(a, 0, reinterpret_cast<void*>(1));
+  EXPECT_EQ(destroyed, 1);
+  EXPECT_FALSE(drawnShapeAlive(at(a), idA));
+  EXPECT_TRUE(drawnShapeAlive(at(b), idB));
+  // The same memory used for another widget is not the old one.
+  const auto again = drawnShapeAdopt(at(a));
+  EXPECT_FALSE(drawnShapeAlive(at(a), idA));
+  EXPECT_TRUE(drawnShapeAlive(at(a), again));
+  call(a, 0, nullptr);
+  call(b, 0, nullptr);
 }

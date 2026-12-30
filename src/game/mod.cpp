@@ -59,6 +59,7 @@ F gameFn(const rva::Fn& f) {
 }  // namespace
 
 void modSetSettings(const Settings& s) { gSettings.store(s, std::memory_order_relaxed); }
+Settings modSettings() { return gSettings.load(std::memory_order_relaxed); }
 
 bool modStart(const ImageInfo& image, Style style, const Settings& settings) {
   gBase = image.base;

@@ -81,11 +81,68 @@ Why A looks possible:
 
 ## With VISE or ViceHook installed
 
-They hook some of the same functions. This mod checks the first bytes of a function before it hooks, so a function they
-hooked first would look wrong and the phone part would not start. That must turn off the phone part only, never the
-speedometer. The ini file stays as the other way to change every setting.
+VISE puts a jump over the first five bytes of the natives "field changed" (`0x044CC9A0`), "register object" and "next
+event" (`0x044CCBA0`), and leaves the rest of the code as it was. A hook on top of that jump keeps both working, so the
+phone part accepts exactly that. VISE also checks the bytes of `0x01517F10`, `0x007CD470` and `0x01B96760` when it
+starts, so with `vise_core.dll` loaded the phone part waits until VISE has its hooks. Anything else unexpected must turn
+off the phone part only, never the speedometer. The ini file stays as the other way to change every setting.
 
-## Suggested order
+VISE's log from a real start confirms the home object: list fields at `+0x28` and `+0x30` from its first field.
+
+## First in-game test (2026-12-29, Darner with VISE 1.2.1)
+
+The hooks installed next to VISE's, focus and select events arrived (14 tiles, Settings last at index 13), nothing
+crashed, and no tile was added: the test never recognised the app list. Two assumptions taken from ViceHook look wrong
+here. This is from VISE's log and source; the second test build logs what is really there.
+
+- The list is not always a new object. The home object stays at one address and the game clears and refills its list, so
+  the list can be old. A pointer to a new object stored in an old one needs its card set (`0x0ABCE1E8`, `0x0ABCE1F8`).
+- The word at `+8` of the list's data is its length, which is just the number of tiles (14). The room (16) is at `+0xC`.
+  The length has to grow with the count.
+
+The script reports each tile it adds with the native `0x044CC7C0` (hash `0xBDA2D65CB47B15BE`), argument: the address of
+the list field. VISE does not hook it.
+
+## Second in-game test (2026-12-29, Darner with VISE 1.2.1, keyboard)
+
+- The tile works. The appended native reported the list at `+0x28`; it was young this time, length 16, room 16, 14 tiles.
+  The home object was old. Tile 15 was added, took the focus (index 14) and was opened several times, also after another
+  app had been opened and closed. The phone was opened once.
+- The test shape was not added, so whether our widgets show on the phone is still open. The test wanted a phone text with
+  a font at `+0x1A8` to copy. The game's text code (`0x022B8990`) reads 0 there as its default font `0x0A971D5E`, and a
+  point size of -1 as 36, so a text without a font is fine.
+- `_enableInputs` = 0 stops select and back, but not the arrows: the focus still moved between tiles. So holding the home
+  screen still needs more, for example hiding the home screen's widget while ours is up (untested).
+- `GetAsyncKeyState` sees the arrows, Space and Esc while the phone is open. No controller was connected to test.
+- Events are sent from changing threads (14440, 6988), focus was first reported on 10144: UI work moves between threads,
+  so code here must not expect one fixed UI thread.
+- The tree, from the top: `06310BD0` (name C44A10D7, 512x1024) > `0619F590` (A84317F8, overlay, 3 children) >
+  `06310470` (6C263A04, the home screen and everything in it) and two empty screens of class `0631A9A0`. Our panel belongs
+  in A84317F8, beside 6C263A04. The home screen inside is laid out at 864x1536 and scaled to 512x1024.
+
+The third test touches widgets only in `0x00CAC2C0`, a UI manager's update that runs once a frame (VISE changes UI pages
+there too). The lock `0x0AAD44E0` is the scripts' own, used by thousands of natives; it is not known to guard widgets.
+
+## Third in-game test (2026-12-29, same setup)
+
+- Our own shapes and texts do show on the phone. Route A works.
+- Hiding the home screen's parts also stops the arrows: no tile took the focus while they were hidden. Shown again, the
+  home screen worked as before. Together with `_enableInputs` = 0 that holds the home screen completely.
+- Closing and reopening the phone, and a controller, are still untested.
+
+## The app (0.5.0, confirmed in game on Darner 2026-12-29)
+
+- `phone_app` holds the menu's rules, `app_drawing` paints it, `phone_screen` owns the widgets, `phone_keys` reads the
+  buttons, `phone.cpp` has the hooks and connects them to the settings.
+- The app is eight shape widgets of 864x1536 in the panel `868F11DD`: the background under the dock `EE381AE0`, the rest
+  over it. The dock's parts are hidden while it is open, except the status bar `9B251AB2`.
+- All letters are painted shapes, because a game text takes its colour from a palette, by name. No game text is made.
+- Each shape has its own copy of the shape class table. Its first entry, the destructor, tells the mod exactly when the
+  game deletes the widget, so nothing is touched after that.
+- The icon is a shape in the tile's own content `36D4C0D8`. The name under the tiles is written into the game's label
+  `0D970E0D` > `AAFEF3FD` while our tile has the focus, as the game has no text for our app.
+
+## The order it was built in
 
 1. The four settings in `Speedometer.ini` and the code behind them. No phone needed, unit-testable.
 2. A small test build: tile, focus and one test widget on the phone. Answers 1, 2 and 4 in one game start.

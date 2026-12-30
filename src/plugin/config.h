@@ -8,3 +8,5 @@
 void writeDefaultConfig(const std::filesystem::path& ini);
 // Missing or unreadable values come back as the defaults.
 Settings loadConfig(const std::filesystem::path& ini);
+// Writes what the phone app can change; the rest of the file stays as it is.
+void saveConfig(const std::filesystem::path& ini, const Settings& settings);

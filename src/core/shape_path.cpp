@@ -69,7 +69,7 @@ const Glyph* glyph(char c) {
 void ShapePainter::op(std::uint8_t code) { d_.bytes.push_back(code); }
 
 void ShapePainter::coords(float x, float y) {
-  const float v[2]{x * kTwips, y * kTwips};
+  const float v[2]{(originX_ + x * scale_) * kTwips, (originY_ + y * scale_) * kTwips};
   std::uint8_t b[sizeof v];
   std::memcpy(b, v, sizeof v);
   d_.bytes.insert(d_.bytes.end(), std::begin(b), std::end(b));
@@ -83,7 +83,7 @@ void ShapePainter::layer(std::uint32_t fillArgb, std::uint32_t strokeArgb, float
     style_[0] = styleIndex(d_.fills.size());  // 1-based
   }
   if (strokeArgb && strokeWidth > 0) {
-    d_.strokes.push_back({strokeWidth * kTwips, strokeArgb});
+    d_.strokes.push_back({strokeWidth * scale_ * kTwips, strokeArgb});
     style_[2] = styleIndex(d_.strokes.size());
   }
   filled_ = fillArgb != 0;
@@ -123,6 +123,29 @@ void ShapePainter::quad(float cx, float cy, float x, float y) {
   coords(x, y);
   x_ = x;
   y_ = y;
+}
+
+void ShapePainter::cubic(float ax, float ay, float bx, float by, float x, float y) {
+  constexpr int kParts = 6;
+  const float x0 = x_, y0 = y_;
+  // The curve's point and slope at t; each part becomes the quad through the same two ends.
+  const auto at = [](float p0, float a, float b, float p1, float t) {
+    const float u = 1 - t;
+    return u * u * u * p0 + 3 * u * u * t * a + 3 * u * t * t * b + t * t * t * p1;
+  };
+  const auto slope = [](float p0, float a, float b, float p1, float t) {
+    const float u = 1 - t;
+    return 3 * u * u * (a - p0) + 6 * u * t * (b - a) + 3 * t * t * (p1 - b);
+  };
+  for (int i = 0; i < kParts; ++i) {
+    const float t = static_cast<float>(i) / kParts, n = static_cast<float>(i + 1) / kParts;
+    const float reach = (n - t) / 4;
+    const auto middle = [&](float p0, float a, float b, float p1) {
+      return (at(p0, a, b, p1, t) + at(p0, a, b, p1, n)) / 2 +
+             reach * (slope(p0, a, b, p1, t) - slope(p0, a, b, p1, n));
+    };
+    quad(middle(x0, ax, bx, x), middle(y0, ay, by, y), at(x0, ax, bx, x, n), at(y0, ay, by, y, n));
+  }
 }
 
 void ShapePainter::arc(float cx, float cy, float rx, float ry, float fromDeg, float toDeg) {

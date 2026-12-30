@@ -35,4 +35,5 @@ class HookSet {
  private:
   std::vector<void*> targets_;
   bool initialised_ = false;
+  bool ownsMinHook_ = false;  // a second set in this module shares it
 };

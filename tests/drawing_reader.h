@@ -1,5 +1,7 @@
 #pragma once
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "core/shape_path.h"
@@ -37,4 +39,28 @@ inline std::vector<ReadPath> readDrawing(const Drawing& d) {
     out.push_back(p);
   }
   return out;
+}
+
+// For the previews.
+inline std::string svg(const Drawing& d) {
+  std::string s;
+  char b[200];
+  for (const auto& p : readDrawing(d)) {
+    const std::uint32_t f = p.fill ? d.fills[p.fill - 1] : 0;
+    const std::uint32_t k = p.stroke ? d.strokes[p.stroke - 1].argb : 0;
+    std::snprintf(b, sizeof b, "<path fill='#%06x' fill-opacity='%.3f' stroke='#%06x' "
+                  "stroke-opacity='%.3f' stroke-width='%.2f' d='", f & 0xFFFFFF,
+                  (f >> 24) / 255.0, k & 0xFFFFFF, (k >> 24) / 255.0,
+                  p.stroke ? d.strokes[p.stroke - 1].width / 20 : 0);
+    s += b;
+    for (const auto& c : p.commands) {
+      if (c.op == 'Q')
+        std::snprintf(b, sizeof b, "Q%.2f %.2f %.2f %.2f", c.v[0], c.v[1], c.v[2], c.v[3]);
+      else
+        std::snprintf(b, sizeof b, "%c%.2f %.2f", c.op, c.v[0], c.v[1]);
+      s += b;
+    }
+    s += "'/>\n";
+  }
+  return s;
 }

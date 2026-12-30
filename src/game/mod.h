@@ -10,3 +10,4 @@ bool modStart(const ImageInfo& image, Style style, const Settings& settings);
 
 // Safe from any thread, any time.
 void modSetSettings(const Settings& settings);
+Settings modSettings();
