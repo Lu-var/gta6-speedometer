@@ -133,7 +133,8 @@ there too). The lock `0x0AAD44E0` is the scripts' own, used by thousands of nati
 ## The app (0.5.0, confirmed in game on Darner 2026-12-29)
 
 - `phone_app` holds the menu's rules, `app_drawing` paints it, `phone_screen` owns the widgets, `phone_keys` reads the
-  buttons, `phone.cpp` has the hooks and connects them to the settings.
+  buttons (`dualsense` those of a DualSense, as a HID device, because XInput does not see it), `phone.cpp` has
+  the hooks and connects them to the settings.
 - The app is eight shape widgets of 864x1536 in the panel `868F11DD`: the background under the dock `EE381AE0`, the rest
   over it. The dock's parts are hidden while it is open, except the status bar `9B251AB2`.
 - All letters are painted shapes, because a game text takes its colour from a palette, by name. No game text is made.

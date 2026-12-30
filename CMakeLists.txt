@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
-project(Speedometer VERSION 0.6.0 LANGUAGES C CXX RC)
+project(Speedometer VERSION 0.7.0 LANGUAGES C CXX RC)
+# "-rc.1" and so on for a test build, empty for a release.
+set(VERSION_SUFFIX "-rc.1")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +31,7 @@ add_library(sp_mod STATIC
   src/game/mod.cpp
   src/phone/app_list.cpp
   src/phone/app_drawing.cpp
+  src/phone/dualsense.cpp
   src/phone/font.cpp
   src/phone/phone.cpp
   src/phone/phone_app.cpp
@@ -37,7 +40,7 @@ add_library(sp_mod STATIC
   src/plugin/log.cpp
   src/plugin/config.cpp)
 target_include_directories(sp_mod PUBLIC src)
-target_link_libraries(sp_mod PUBLIC minhook user32)
+target_link_libraries(sp_mod PUBLIC minhook user32 hid cfgmgr32)
 
 # The same mod in five versions. SpeedometerPhone has the settings app on the in-game phone; the
 # others are fixed to mph or km/h, with or without the speed limit sign.
@@ -46,7 +49,7 @@ foreach(name SpeedometerPhone Speedometer SpeedometerLimit SpeedometerKmh Speedo
   configure_file(src/plugin/version.rc.in ${name}.rc @ONLY)
   add_library(${name} SHARED src/plugin/dllmain.cpp ${CMAKE_CURRENT_BINARY_DIR}/${name}.rc)
   target_link_libraries(${name} PRIVATE sp_mod)
-  target_compile_definitions(${name} PRIVATE SPEEDOMETER_VERSION="${PROJECT_VERSION}")
+  target_compile_definitions(${name} PRIVATE SPEEDOMETER_VERSION="${PROJECT_VERSION}${VERSION_SUFFIX}")
   target_link_options(${name} PRIVATE $<$<CONFIG:Release>:/RELEASE>)  # writes the file's checksum
   set_target_properties(${name} PROPERTIES SUFFIX ".asi" PREFIX "")
 endforeach()
@@ -61,7 +64,8 @@ add_executable(sp_tests tests/image_test.cpp tests/hookset_test.cpp tests/speed_
   tests/addresses_test.cpp tests/config_test.cpp tests/shape_path_test.cpp tests/gauge_test.cpp
   tests/limit_sign_test.cpp tests/road_limit_test.cpp tests/ring_hud_test.cpp
   tests/gauge_render_test.cpp tests/app_list_test.cpp
-  tests/phone_app_test.cpp tests/app_drawing_test.cpp tests/phone_screen_test.cpp)
+  tests/dualsense_test.cpp tests/phone_app_test.cpp tests/app_drawing_test.cpp
+  tests/phone_screen_test.cpp)
 target_link_libraries(sp_tests PRIVATE sp_mod GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(sp_tests DISCOVERY_MODE PRE_TEST)

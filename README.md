@@ -67,8 +67,10 @@ If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It
 Only in `SpeedometerPhone`. Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, when the speed
 limit sign shows, the simplified speedometer and how often the speed updates. Changes work at once and are saved.
 
-Use the arrows or the d-pad to move, Space, Enter, left click or A to choose, and Backspace, Esc, right click or B to
-go back. The battery warning is only for show: the mod does not touch your phone's battery.
+Use the arrows or the d-pad to move, Space, Enter, left click, A or Cross to choose, and Backspace, Esc, right click,
+B or Circle to go back. Xbox controllers and the DualSense (USB or Bluetooth) both work, without extra software.
+
+The battery warning is only for show: the mod does not touch your phone's battery.
 
 If the app cannot be added, the speedometer still works and the log says why.
 

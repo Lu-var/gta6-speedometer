@@ -6,9 +6,9 @@
 #include <array>
 #include <utility>
 
-namespace {
+#include "phone/dualsense.h"
 
-constexpr std::uint32_t bit(Button b) { return 1u << static_cast<unsigned>(b); }
+namespace {
 
 constexpr std::pair<int, Button> kKeys[]{
     {VK_UP, Button::up},         {VK_DOWN, Button::down},      {VK_LEFT, Button::left},
@@ -20,7 +20,7 @@ constexpr std::pair<int, Button> kPad[]{
     {XINPUT_GAMEPAD_DPAD_LEFT, Button::left}, {XINPUT_GAMEPAD_DPAD_RIGHT, Button::right},
     {XINPUT_GAMEPAD_A, Button::select},       {XINPUT_GAMEPAD_B, Button::back}};
 
-std::uint32_t controllers(std::uint64_t nowMs) {
+std::uint32_t xboxControllers(std::uint64_t nowMs) {
   using GetState = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
   static const auto getState = [] {
     const HMODULE x = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -45,17 +45,25 @@ std::uint32_t controllers(std::uint64_t nowMs) {
   return down;
 }
 
+// Never destroyed: at the game's exit there is nobody left to end a read.
+DualSenses& dualSenses() {
+  static DualSenses& all = *new DualSenses;
+  return all;
+}
+
 }  // namespace
 
 std::uint32_t phoneButtonsDown(std::uint64_t nowMs) {
   DWORD process = 0;
   GetWindowThreadProcessId(GetForegroundWindow(), &process);
   if (process != GetCurrentProcessId()) return 0;
-  std::uint32_t down = controllers(nowMs);
+  std::uint32_t down = xboxControllers(nowMs) | dualSenses().down(nowMs);
   for (const auto& [key, b] : kKeys)
     if (GetAsyncKeyState(key) < 0) down |= bit(b);
   return down;
 }
+
+void phoneButtonsRest() { dualSenses().close(); }
 
 std::vector<Button> PhoneKeys::pressed(std::uint32_t down) {
   const std::uint32_t fresh = down & ~held_;

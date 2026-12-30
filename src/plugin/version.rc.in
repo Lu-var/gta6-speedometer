@@ -16,12 +16,12 @@ BEGIN
       VALUE "Comments", "https://github.com/UriFuentes/gta6-speedometer"
       VALUE "CompanyName", "UriFuentes"
       VALUE "FileDescription", "Speedometer mod for GTA VI"
-      VALUE "FileVersion", "@PROJECT_VERSION@"
+      VALUE "FileVersion", "@PROJECT_VERSION@@VERSION_SUFFIX@"
       VALUE "InternalName", "@name@"
       VALUE "LegalCopyright", "Copyright (c) 2026 speedometer contributors. MIT License."
       VALUE "OriginalFilename", "@name@.asi"
       VALUE "ProductName", "Speedometer"
-      VALUE "ProductVersion", "@PROJECT_VERSION@"
+      VALUE "ProductVersion", "@PROJECT_VERSION@@VERSION_SUFFIX@"
     END
   END
   BLOCK "VarFileInfo"

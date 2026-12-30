@@ -299,6 +299,7 @@ void onUiUpdate(void* manager) {
   }
   // The home screen gets its buttons back only when the press that closed the app is over.
   if (!ui.screen.isOpen() && gHold && ui.keys.quiet(phoneButtonsDown(now), now)) gHold = false;
+  if (!ui.screen.isOpen() && !gHold) phoneButtonsRest();
   ui.screen.tick();
   ui.lastMs = now;
   busy = false;

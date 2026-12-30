@@ -4,6 +4,7 @@
 #include "core/settings.h"
 
 enum class Button : std::uint8_t { up, down, left, right, select, back };
+constexpr std::uint32_t bit(Button b) { return 1u << static_cast<unsigned>(b); }
 
 // What can have the focus.
 enum class Spot : std::uint8_t {

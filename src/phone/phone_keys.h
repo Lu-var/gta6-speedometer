@@ -4,9 +4,12 @@
 
 #include "phone/phone_app.h"
 
-// The buttons that are down now, as bits (1 << Button): keyboard, mouse and Xbox controllers, the
-// ones the phone itself listens to. None while another window is in front.
+// The buttons that are down now, as bits (1 << Button): keyboard, mouse, Xbox controllers
+// and DualSense, the ones the phone itself listens to. None while another window is in front.
+// Never call these two at the same time.
 std::uint32_t phoneButtonsDown(std::uint64_t nowMs);
+// Nobody needs the buttons for now.
+void phoneButtonsRest();
 
 // Turns that into presses.
 class PhoneKeys {
