@@ -12,7 +12,7 @@ namespace app_drawing {
 inline constexpr float kWidth = 864, kHeight = 1536;
 inline constexpr float kIconSize = 144;
 
-enum class Piece : std::uint8_t { background, preview, header, units, popup, simple, rate, dialog };
+enum class Piece : std::uint8_t { background, preview, header, units, limit, simple, rate, dialog };
 inline constexpr int kPieces = 8;
 
 struct View {

@@ -79,7 +79,7 @@ void startPhone(const ImageInfo&) {}
 
 DWORD WINAPI worker(LPVOID) {
   using namespace std::chrono_literals;
-  logLine("Speedometer 0.5.0 loaded: " + versionName());
+  logLine("Speedometer " SPEEDOMETER_VERSION " loaded: " + versionName());
   if (!onlyOne()) {
     logLine("another version of Speedometer is installed too: this one does nothing. Keep one .asi");
     return 0;

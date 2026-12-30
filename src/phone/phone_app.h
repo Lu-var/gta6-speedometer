@@ -7,8 +7,8 @@ enum class Button : std::uint8_t { up, down, left, right, select, back };
 
 // What can have the focus.
 enum class Spot : std::uint8_t {
-  back, mph, kmh, popup, simple, instant, oneSecond, twoSeconds,  // the page
-  keep, use                                                       // the battery warning
+  back, mph, kmh, limitDynamic, limitAlways, limitOff, simple, instant, oneSecond, twoSeconds,
+  keep, use  // the battery warning
 };
 
 // The settings page: what the buttons do to the settings and the focus. No drawing, no game.
@@ -27,7 +27,7 @@ class PhoneApp {
   const Settings& settings() const { return settings_; }
   Spot spot() const { return spot_; }
   bool warning() const { return warning_; }
-  bool popupUsable() const { return !settings_.simple; }
+  bool limitUsable() const { return !settings_.simple; }
 
  private:
   void move(int rows, int columns);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(Speedometer LANGUAGES C CXX)
+project(Speedometer VERSION 0.6.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,8 +42,12 @@ target_link_libraries(sp_mod PUBLIC minhook user32)
 # The same mod in five versions. SpeedometerPhone has the settings app on the in-game phone; the
 # others are fixed to mph or km/h, with or without the speed limit sign.
 foreach(name SpeedometerPhone Speedometer SpeedometerLimit SpeedometerKmh SpeedometerKmhLimit)
-  add_library(${name} SHARED src/plugin/dllmain.cpp)
+  # The details Windows shows in the file's properties.
+  configure_file(src/plugin/version.rc.in ${name}.rc @ONLY)
+  add_library(${name} SHARED src/plugin/dllmain.cpp ${CMAKE_CURRENT_BINARY_DIR}/${name}.rc)
   target_link_libraries(${name} PRIVATE sp_mod)
+  target_compile_definitions(${name} PRIVATE SPEEDOMETER_VERSION="${PROJECT_VERSION}")
+  target_link_options(${name} PRIVATE $<$<CONFIG:Release>:/RELEASE>)  # writes the file's checksum
   set_target_properties(${name} PROPERTIES SUFFIX ".asi" PREFIX "")
 endforeach()
 target_compile_definitions(SpeedometerPhone PRIVATE SPEEDOMETER_PHONE)

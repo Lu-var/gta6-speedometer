@@ -9,8 +9,9 @@ struct Drive {
   LimitSign s;
   std::uint64_t t = 1000;
   Units units = Units::mph;
+  bool always = false;
   void go(int ms, int mph, std::optional<int> limit) {
-    for (int i = 0; i < ms; i += 10) s.update(t += 10, mph, limit, units);
+    for (int i = 0; i < ms; i += 10) s.update(t += 10, mph, limit, units, always);
   }
 };
 }  // namespace
@@ -81,6 +82,22 @@ TEST(LimitSign, HiddenWithoutALimitAndAtRest) {
   r.go(500, 60, 45);
   EXPECT_EQ(r.s.out(), 1);
   r.go(4500, 60, std::nullopt);  // off the road
+  EXPECT_EQ(r.s.out(), 0);
+}
+
+TEST(LimitSign, AlwaysOutWhileThereIsALimit) {
+  Drive r{.always = true};
+  r.go(500, 0, 45);  // even at rest
+  EXPECT_EQ(r.s.out(), 1);
+  r.go(2000, 10, 45);
+  EXPECT_EQ(r.s.out(), 1);
+  EXPECT_FALSE(r.s.over());
+  r.go(5000, 10, std::nullopt);  // off the road
+  EXPECT_EQ(r.s.out(), 0);
+  r.go(500, 10, 30);
+  EXPECT_EQ(r.s.out(), 1);
+  r.always = false;  // back to dynamic
+  r.go(1500, 10, 30);
   EXPECT_EQ(r.s.out(), 0);
 }
 

@@ -37,6 +37,7 @@ std::optional<ImageInfo> scanOnce(HMODULE self) {
     if (readable && mbi.BaseAddress == mbi.AllocationBase &&
         mbi.AllocationBase != static_cast<void*>(self) && mbi.RegionSize >= 0x400) {
       std::byte hdr[0x400];
+      // Not a direct read (safeCopy): test builds of 0.6.0 with that crashed the game on Darner.
       SIZE_T got = 0;
       if (ReadProcessMemory(GetCurrentProcess(), mbi.BaseAddress, hdr, sizeof(hdr), &got) &&
           got == sizeof(hdr) &&

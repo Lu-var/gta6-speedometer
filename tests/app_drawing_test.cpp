@@ -17,7 +17,7 @@ std::vector<View> views() {
   for (const Units units : {Units::mph, Units::kmh})
     for (const bool simple : {false, true})
       for (const std::uint32_t ms : {0u, 1000u, 2000u})
-        for (const Spot spot : {Spot::back, Spot::mph, Spot::popup, Spot::simple, Spot::twoSeconds,
+        for (const Spot spot : {Spot::back, Spot::mph, Spot::limitAlways, Spot::simple, Spot::twoSeconds,
                                 Spot::keep, Spot::use})
           out.push_back({.settings = {.units = units, .simple = simple, .updateMs = ms},
                          .spot = spot,
@@ -30,8 +30,8 @@ std::vector<View> views() {
 
 TEST(Font, HasEveryCharacterTheAppShows) {
   for (const char16_t c : std::u16string_view(
-           u"Speedometer Units mph km/h Speed limit popup Needs the full "
-           u"speedometer Slides out near or over the limit Simplified speedometer Just your speed, "
+           u"Speedometer Units mph km/h Speed limit visibility Dynamic Always Off "
+           u"Needs the ring Simplified speedometer Just your speed, "
            u"no ring Speed update rate Instant 1 s 2 s Battery drain Instant checks your speed "
            u"constantly and drains your phone’s battery faster. Keep Use 0123456789"))
     EXPECT_TRUE(hasGlyph(c)) << static_cast<int>(c);
@@ -61,6 +61,12 @@ TEST(AppDrawing, AChangeTouchesOnlyItsOwnRows) {
     const auto piece = static_cast<Piece>(i);
     EXPECT_EQ(app_drawing::draw(piece, a) == app_drawing::draw(piece, b), piece != Piece::rate) << i;
   }
+  b = a;
+  b.settings.limitShow = LimitShow::always;  // the sign in the preview is out already
+  for (int i = 0; i < app_drawing::kPieces - 1; ++i) {
+    const auto piece = static_cast<Piece>(i);
+    EXPECT_EQ(app_drawing::draw(piece, a) == app_drawing::draw(piece, b), piece != Piece::limit) << i;
+  }
 }
 
 TEST(AppDrawing, TheIconFillsATile) {
@@ -81,7 +87,8 @@ TEST(AppDrawing, Preview) {
        "stroke-linecap:round;stroke-linejoin:round}</style>";
   const View shown[]{
       {.signOut = 1},
-      {.settings = {.units = Units::kmh, .updateMs = 1000}, .spot = Spot::popup, .signOut = 1},
+      {.settings = {.units = Units::kmh, .limitShow = LimitShow::always, .updateMs = 1000},
+       .spot = Spot::limitAlways, .signOut = 1},
       {.settings = {.units = Units::kmh, .simple = true, .updateMs = 2000}, .spot = Spot::twoSeconds},
       {.settings = {.updateMs = 1000}, .spot = Spot::keep, .warning = true, .signOut = 1}};
   for (const View& v : shown) {

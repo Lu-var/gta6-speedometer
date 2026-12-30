@@ -11,13 +11,14 @@ There are five versions. Pick one:
 
 | Download | Units | Speed limit sign | Settings app on the in-game phone |
 | --- | --- | --- | --- |
-| `SpeedometerPhone.zip` | mph or km/h, you switch | yes, you can turn it off | yes |
-| `SpeedometerLimit.zip` | mph | yes | no |
-| `Speedometer.zip` | mph | no | no |
+| `SpeedometerPhoneApp.zip` | mph or km/h, you switch | yes, you can turn it off | yes |
+| `SpeedometerMphLimit.zip` | mph | yes | no |
+| `SpeedometerMph.zip` | mph | no | no |
 | `SpeedometerKmhLimit.zip` | km/h | yes | no |
 | `SpeedometerKmh.zip` | km/h | no | no |
 
-The speed limit sign slides out when you are within 5 mph (8 km/h) of the limit or over it.
+The speed limit sign slides out when you are within 5 mph (8 km/h) of the limit or over it. You can also keep it
+out all the time or turn it off.
 
 ## Install
 
@@ -45,7 +46,7 @@ nothing.
 
 | Runner | Status |
 | --- | --- |
-| Darner | Works. The version with the phone app (0.5.0) was tested in game. The other four are the same speedometer without the app; the km/h ones and the ones without the sign were not tested in game as separate files yet. |
+| Darner | Works. The version with the phone app (0.6.0) was tested in game. The other four are the same speedometer without the app; the km/h ones and the ones without the sign were not tested in game as separate files yet. |
 | Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
 | Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
 | VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
@@ -63,8 +64,8 @@ If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It
 
 ### On the in-game phone
 
-Only in `SpeedometerPhone`. Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, the speed limit
-popup, the simplified speedometer and how often the speed updates. Changes work at once and are saved.
+Only in `SpeedometerPhone`. Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, when the speed
+limit sign shows, the simplified speedometer and how often the speed updates. Changes work at once and are saved.
 
 Use the arrows or the d-pad to move, Space, Enter, left click or A to choose, and Backspace, Esc, right click or B to
 go back. The battery warning is only for show: the mod does not touch your phone's battery.
@@ -79,7 +80,7 @@ speedometer while you play.
 | Setting | Values | What it does |
 | --- | --- | --- |
 | `Units` | `mph` (normal), `kmh` | Changes the speed and the limit sign. Limits are converted exactly, so 70 mph shows as 113. Only in `SpeedometerPhone`; the other versions keep their own units. |
-| `LimitPopup` | `1` (normal), `0` | `0` keeps the speed limit sign away. The bar still turns pink over the limit. Only in the versions with the sign. |
+| `LimitPopup` | `dynamic` (normal), `always`, `off` | `dynamic` slides the speed limit sign out near or over the limit, `always` keeps it out whenever the road has a limit, `off` never shows it. The bar turns pink over the limit either way. `1` and `0` from older versions still work, as `dynamic` and `off`. Only in the versions with the sign. |
 | `Simple` | `0` (normal), `1` | `1` shows only the speed as text, like "57 mph", without the ring and the sign. |
 | `UpdateRate` | `instant` (normal), `1s`, `2s` | How often the speed changes. |
 | `MarginRight`, `MarginBottom` | `-1` (normal), `0` to `4000` | Distance from the minimap's edge in the game's UI units. |

@@ -9,7 +9,7 @@ import pathlib
 import struct
 import sys
 
-CHARS = " ’,./0123456789BIJKLNSU" + "abcdefghijklmnopqrstuvwxyz"
+CHARS = " ’,./0123456789ABDIJKLNOSU" + "abcdefghijklmnopqrstuvwxyz"
 
 
 class Font:

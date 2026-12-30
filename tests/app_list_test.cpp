@@ -12,10 +12,11 @@ namespace {
 constexpr std::uint32_t kOurs = 0x1234;
 constexpr std::uint64_t kMarks = 0x8100000000000000;  // collector bits in an object's first word
 
-// A stand-in for the script heap: a 2 MB young space that objects are cut from.
+// A stand-in for the script heap: a 2 MB young space that objects are cut from, and the old space
+// right after it. One block, as in the game: a young object is never at an old address.
 struct World {
-  std::vector<std::uint64_t> young = std::vector<std::uint64_t>(0x200000 / 8);
-  std::vector<std::uint64_t> old = std::vector<std::uint64_t>(0x1000);
+  static constexpr std::size_t kYoung = 0x200000 / 8;
+  std::vector<std::uint64_t> young = std::vector<std::uint64_t>(kYoung + 0x1000);
   std::size_t used = 8, oldUsed = 0x140;
   std::uintptr_t youngBase = 0;
   std::uint64_t collections = 5;
@@ -27,7 +28,7 @@ struct World {
   std::vector<std::uint8_t> cards = std::vector<std::uint8_t>(0x8000);
 
   std::uintptr_t cut(std::size_t bytes, std::uint64_t type, bool isOld = false) {
-    auto& space = isOld ? old : young;
+    std::uint64_t* space = young.data() + (isOld ? kYoung : 0);
     auto& n = isOld ? oldUsed : used;
     const auto p = reinterpret_cast<std::uintptr_t>(&space[n]);
     n += (bytes + 15) / 16 * 2;
@@ -50,7 +51,7 @@ class AppListTest : public ::testing::Test {
   void SetUp() override {
     w = &world;
     world.youngBase = reinterpret_cast<std::uintptr_t>(world.young.data());
-    world.oldBase = reinterpret_cast<std::uintptr_t>(world.old.data());
+    world.oldBase = world.youngBase + World::kYoung * 8;
     world.cardsBase = reinterpret_cast<std::uintptr_t>(world.cards.data());
     world.types[3][3] = phone::kHomeClass;  // +0x18
   }

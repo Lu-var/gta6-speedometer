@@ -36,22 +36,35 @@ TEST(PhoneApp, TheFocusStaysOnThePage) {
   p.go({U, U, U, L});
   EXPECT_EQ(p.app.spot(), Spot::back);
   p.go({D, R, D});
-  EXPECT_EQ(p.app.spot(), Spot::popup);
+  EXPECT_EQ(p.app.spot(), Spot::limitAlways);
+  p.go({R, R});
+  EXPECT_EQ(p.app.spot(), Spot::limitOff);
   p.go({D, D, R, R, R, D});
   EXPECT_EQ(p.app.spot(), Spot::twoSeconds);
   p.go({U});
   EXPECT_EQ(p.app.spot(), Spot::simple);
 }
 
-TEST(PhoneApp, SimplifiedTurnsThePopupRowOff) {
+TEST(PhoneApp, ChoosesWhenTheLimitShows) {
   Player p;
   p.go({D, OK});
-  EXPECT_FALSE(p.app.settings().limitPopup);
-  p.go({D, OK});
+  EXPECT_FALSE(p.last.changed);  // dynamic is the default
+  p.go({R, OK});
+  EXPECT_TRUE(p.last.changed);
+  EXPECT_EQ(p.app.settings().limitShow, LimitShow::always);
+  p.go({R, OK});
+  EXPECT_EQ(p.app.settings().limitShow, LimitShow::off);
+  p.go({L, L, OK});
+  EXPECT_EQ(p.app.settings(), Settings{});
+}
+
+TEST(PhoneApp, SimplifiedTurnsTheLimitRowOff) {
+  Player p;
+  p.go({D, D, OK});
   EXPECT_TRUE(p.app.settings().simple);
-  EXPECT_FALSE(p.app.popupUsable());
+  EXPECT_FALSE(p.app.limitUsable());
   p.go({U});
-  EXPECT_EQ(p.app.spot(), Spot::mph);  // past the popup row
+  EXPECT_EQ(p.app.spot(), Spot::mph);  // past the limit row
 }
 
 TEST(PhoneApp, OnlyComingBackToInstantWarns) {
@@ -111,7 +124,8 @@ TEST(PhoneApp, FollowsTheIniFile) {
   EXPECT_FALSE(p.app.warning());
   EXPECT_EQ(p.app.spot(), Spot::instant);
   p.go({U, U});
-  ASSERT_EQ(p.app.spot(), Spot::popup);
+  p.go({R});
+  ASSERT_EQ(p.app.spot(), Spot::limitAlways);
   p.app.sync({.margins = {5, 6}, .simple = true});
   EXPECT_EQ(p.app.spot(), Spot::simple);
   p.go({U, R, OK});

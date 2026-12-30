@@ -38,7 +38,7 @@ bool readSwitch(const std::filesystem::path& ini, const wchar_t* key, bool norma
 
 void addMissing(const std::filesystem::path& ini, bool withUnits) {
   constexpr const wchar_t* kNew[][2]{
-      {L"Units", L"mph"}, {L"LimitPopup", L"1"}, {L"Simple", L"0"}, {L"UpdateRate", L"instant"}};
+      {L"Units", L"mph"}, {L"LimitPopup", L"dynamic"}, {L"Simple", L"0"}, {L"UpdateRate", L"instant"}};
   for (const auto& [key, value] : std::span(kNew).subspan(withUnits ? 0 : 1))
     if (read(ini, key, L"?") == L"?") WritePrivateProfileStringW(kSection, key, value, ini.c_str());
 }
@@ -55,9 +55,9 @@ void writeDefaultConfig(const std::filesystem::path& ini, bool withUnits) {
   f << "; Speedometer settings. Saving this file changes them while you play.\r\n"
        "[Speedometer]\r\n"
     << (withUnits ? "; mph or kmh\r\nUnits=mph\r\n" : "")
-    << "; 1 = the speed limit sign slides out near the limit, 0 = never.\r\n"
+    << "; The speed limit sign: dynamic = slides out near the limit, always, or off.\r\n"
        "; The version without the sign ignores this.\r\n"
-       "LimitPopup=1\r\n"
+       "LimitPopup=dynamic\r\n"
        "; 1 = only the speed as text, without the ring and the sign.\r\n"
        "Simple=0\r\n"
        "; How often the speed changes: instant, 1s or 2s.\r\n"
@@ -76,7 +76,9 @@ Settings loadConfig(const std::filesystem::path& ini) {
   Settings s;
   s.margins = {margin(L"MarginRight"), margin(L"MarginBottom")};
   if (isOneOf(read(ini, L"Units"), {L"kmh", L"km/h", L"kph"})) s.units = Units::kmh;
-  s.limitPopup = readSwitch(ini, L"LimitPopup", s.limitPopup);
+  // Before 0.6.0 this was a switch, which is still understood.
+  if (read(ini, L"LimitPopup") == L"always") s.limitShow = LimitShow::always;
+  else if (!readSwitch(ini, L"LimitPopup", true)) s.limitShow = LimitShow::off;
   s.simple = readSwitch(ini, L"Simple", s.simple);
   const std::wstring rate = read(ini, L"UpdateRate");
   if (isOneOf(rate, {L"1s", L"1"})) s.updateMs = 1000;
@@ -89,7 +91,9 @@ void saveConfig(const std::filesystem::path& ini, const Settings& s) {
     WritePrivateProfileStringW(kSection, key, value, ini.c_str());
   };
   write(L"Units", s.units == Units::kmh ? L"kmh" : L"mph");
-  write(L"LimitPopup", s.limitPopup ? L"1" : L"0");
+  write(L"LimitPopup", s.limitShow == LimitShow::always ? L"always"
+                       : s.limitShow == LimitShow::off  ? L"off"
+                                                        : L"dynamic");
   write(L"Simple", s.simple ? L"1" : L"0");
   write(L"UpdateRate", !s.updateMs ? L"instant" : s.updateMs == 1000 ? L"1s" : L"2s");
 }

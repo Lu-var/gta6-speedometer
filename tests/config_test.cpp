@@ -44,8 +44,8 @@ TEST(Config, DefaultFileMeansTheDefaults) {
 }
 
 TEST(Config, ReadsEverySetting) {
-  EXPECT_EQ(load("Units=kmh\nLimitPopup=0\nSimple=1\nUpdateRate=2s\nMarginRight=40\nMarginBottom=99999\n"),
-            (Settings{{40, 4000}, Units::kmh, false, true, 2000}));
+  EXPECT_EQ(load("Units=kmh\nLimitPopup=always\nSimple=1\nUpdateRate=2s\nMarginRight=40\nMarginBottom=99999\n"),
+            (Settings{{40, 4000}, Units::kmh, LimitShow::always, true, 2000}));
 }
 
 TEST(Config, IsForgivingAboutSpelling) {
@@ -53,7 +53,11 @@ TEST(Config, IsForgivingAboutSpelling) {
     EXPECT_EQ(load(std::string("Units=") + v).units, Units::kmh) << v;
   for (const char* v : {"1s", "1 s", "1S", "1"})
     EXPECT_EQ(load(std::string("UpdateRate=") + v).updateMs, 1000u) << v;
-  for (const char* v : {"off", "No", "false", "0"}) EXPECT_FALSE(load(std::string("LimitPopup=") + v).limitPopup) << v;
+  for (const char* v : {"off", "No", "false", "0"})  // the last three from when it was a switch
+    EXPECT_EQ(load(std::string("LimitPopup=") + v).limitShow, LimitShow::off) << v;
+  for (const char* v : {"dynamic", "Dynamic", "1", "on"})
+    EXPECT_EQ(load(std::string("LimitPopup=") + v).limitShow, LimitShow::dynamic) << v;
+  EXPECT_EQ(load("LimitPopup= Always ").limitShow, LimitShow::always);
   for (const char* v : {"on", "Yes", "TRUE", "1"}) EXPECT_TRUE(load(std::string("Simple=") + v).simple) << v;
 }
 
@@ -69,7 +73,7 @@ TEST(Config, AnOlderFileGetsTheNewSettingsAndKeepsItsOwn) {
   writeDefaultConfig(ini, true);
   EXPECT_EQ(loadConfig(ini), (Settings{.margins = {40, 20}, .simple = true}));
   const std::string s = contents(ini);
-  for (const char* part : {"; mine", "; note", "MarginRight=40", "Simple=1", "Units=mph", "LimitPopup=1", "UpdateRate=instant"})
+  for (const char* part : {"; mine", "; note", "MarginRight=40", "Simple=1", "Units=mph", "LimitPopup=dynamic", "UpdateRate=instant"})
     EXPECT_NE(s.find(part), std::string::npos) << part << " in\n" << s;
   EXPECT_EQ(s.find("Simple=0"), std::string::npos);
 }
@@ -80,9 +84,10 @@ TEST(Config, WhatThePhoneAppSavesIsReadBack) {
   writeDefaultConfig(ini, true);
   WritePrivateProfileStringW(L"Speedometer", L"MarginRight", L"12", ini.c_str());
   for (const std::uint32_t ms : {0u, 1000u, 2000u})
-    for (const bool on : {false, true}) {
+    for (const LimitShow show : {LimitShow::dynamic, LimitShow::always, LimitShow::off}) {
+      const bool on = show == LimitShow::always;
       const Settings s{.margins = {12, -1}, .units = on ? Units::kmh : Units::mph,
-                       .limitPopup = !on, .simple = on, .updateMs = ms};
+                       .limitShow = show, .simple = on, .updateMs = ms};
       saveConfig(ini, s);
       EXPECT_EQ(loadConfig(ini), s);
     }

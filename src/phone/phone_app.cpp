@@ -16,7 +16,9 @@ void PhoneApp::sync(const Settings& now) {
     warning_ = false;
     spot_ = Spot::instant;
   }
-  if (spot_ == Spot::popup && !popupUsable()) spot_ = Spot::simple;
+  const bool onLimit =
+      spot_ == Spot::limitDynamic || spot_ == Spot::limitAlways || spot_ == Spot::limitOff;
+  if (onLimit && !limitUsable()) spot_ = Spot::simple;
 }
 
 Spot PhoneApp::rateSpot() const {
@@ -46,7 +48,7 @@ void PhoneApp::move(int rows, int columns) {
     grid = {{Spot::keep, Spot::use}};
   } else {
     grid = {{Spot::back}, {Spot::mph, Spot::kmh}};
-    if (popupUsable()) grid.push_back({Spot::popup});
+    if (limitUsable()) grid.push_back({Spot::limitDynamic, Spot::limitAlways, Spot::limitOff});
     grid.push_back({Spot::simple});
     grid.push_back({Spot::instant, Spot::oneSecond, Spot::twoSeconds});
   }
@@ -67,7 +69,9 @@ PhoneApp::Result PhoneApp::select() {
     case Spot::back: return {.leave = true};
     case Spot::mph: settings_.units = Units::mph; break;
     case Spot::kmh: settings_.units = Units::kmh; break;
-    case Spot::popup: settings_.limitPopup = !settings_.limitPopup; break;
+    case Spot::limitDynamic: settings_.limitShow = LimitShow::dynamic; break;
+    case Spot::limitAlways: settings_.limitShow = LimitShow::always; break;
+    case Spot::limitOff: settings_.limitShow = LimitShow::off; break;
     case Spot::simple: settings_.simple = !settings_.simple; break;
     case Spot::oneSecond: settings_.updateMs = 1000; break;
     case Spot::twoSeconds: settings_.updateMs = 2000; break;

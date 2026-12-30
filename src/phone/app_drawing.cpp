@@ -23,9 +23,9 @@ struct Box {
   float x, y, w, h, r;
   float middle() const { return y + h / 2; }
 };
-constexpr Box kUnits{kLeft, 280, kRowW, 62, 12}, kPopup{kLeft, 351, kRowW, 66, 12};
-constexpr Box kSimple{kLeft, 426, kRowW, 66, 12}, kRate{kLeft, 501, kRowW, 95, 12};
-constexpr Box kPreview{kLeft, 111, kRowW, 160, 14};
+constexpr Box kUnits{kLeft, 260, kRowW, 62, 12}, kLimit{kLeft, 331, kRowW, 95, 12};
+constexpr Box kSimple{kLeft, 435, kRowW, 66, 12}, kRate{kLeft, 510, kRowW, 95, 12};
+constexpr Box kPreview{kLeft, 111, kRowW, 140, 14};
 constexpr float kHeaderY = 79;
 
 void fill(ShapePainter& p, const Box& b, std::uint32_t argb) {
@@ -100,7 +100,7 @@ void preview(ShapePainter& p, const View& v) {
   p.line(335, 356);
   p.line(310, 356);
   p.layer(0, 0xFF8F8891, 48);
-  p.move(318, 210);
+  p.move(318, 228);
   p.cubic(400, 258, 440, 300, 470, 345);
   p.layer(0, 0xFF8F8891, 18);
   p.move(378, 202);
@@ -145,7 +145,8 @@ struct Choice {
 };
 
 // Buttons side by side, one of them on.
-void choices(ShapePainter& p, const Box& all, const std::vector<Choice>& list, Spot focus) {
+void choices(ShapePainter& p, const Box& all, const std::vector<Choice>& list, Spot focus,
+             bool usable = true) {
   constexpr float kGap = 2;
   fill(p, all, kPage);
   const auto n = static_cast<float>(list.size());
@@ -153,23 +154,32 @@ void choices(ShapePainter& p, const Box& all, const std::vector<Choice>& list, S
   Box b{all.x, all.y, w, all.h, 10};
   Box focused{};
   for (const Choice& c : list) {
-    if (c.on) fill(p, b, kTeal);
-    centred(p, c.name, b.x + w / 2, b.middle(), 15, Weight::bold, c.on ? kInk : kPale);
+    if (c.on) fill(p, b, usable ? kTeal : 0xFF35313D);
+    centred(p, c.name, b.x + w / 2, b.middle(), 15, Weight::bold,
+            !usable ? 0xFF77717F : c.on ? kInk : kPale);
     if (c.spot == focus) focused = b;
     b.x += w + kGap;
   }
   if (focused.w > 0) outline(p, focused, 1);
 }
 
-void toggle(ShapePainter& p, const Box& row, std::u16string_view name, std::u16string_view note,
-            bool on, bool usable, bool focused) {
+// A row with its name above such buttons.
+void choiceRow(ShapePainter& p, const Box& row, std::u16string_view name,
+               const std::vector<Choice>& list, Spot focus, bool usable = true) {
   fill(p, row, kCard);
-  text(p, name, row.x + 14, row.middle() - 10, 16, Weight::bold, usable ? kWhite : kFaded);
+  text(p, name, row.x + 14, row.y + 22, 16, Weight::bold, usable ? kWhite : kFaded);
+  choices(p, {row.x + 9, row.y + 42, row.w - 18, 44, 10}, list, focus, usable);
+}
+
+void toggle(ShapePainter& p, const Box& row, std::u16string_view name, std::u16string_view note,
+            bool on, bool focused) {
+  fill(p, row, kCard);
+  text(p, name, row.x + 14, row.middle() - 10, 16, Weight::bold, kWhite);
   text(p, note, row.x + 14, row.middle() + 10, 13, Weight::regular, kNote);
   const Box track{row.x + row.w - 64, row.middle() - 15, 50, 30, 15};
-  fill(p, track, !usable ? 0xFF35313D : on ? 0xFF0F9C8D : 0xFF4D4757);
-  p.layer(usable ? kWhite : 0xFF77717F);
-  p.circle(track.x + (on && usable ? 35.0f : 15.0f), track.middle(), 12);
+  fill(p, track, on ? 0xFF0F9C8D : 0xFF4D4757);
+  p.layer(kWhite);
+  p.circle(track.x + (on ? 35.0f : 15.0f), track.middle(), 12);
   if (focused) outline(p, row, 1);
 }
 
@@ -222,7 +232,6 @@ Drawing draw(Piece piece, const View& v) {
   ShapePainter p;
   p.place(0, 0, kScale);
   const Settings& s = v.settings;
-  const bool usable = !s.simple;
   switch (piece) {
     case Piece::background: wholeScreen(p, kPage); break;
     case Piece::header: header(p, v); break;
@@ -235,23 +244,28 @@ Drawing draw(Piece piece, const View& v) {
                {u"km/h", Spot::kmh, s.units == Units::kmh}},
               v.spot);
       break;
-    case Piece::popup:
-      toggle(p, kPopup, u"Speed limit popup",
-             s.simple ? u"Needs the full speedometer" : u"Slides out near or over the limit",
-             s.limitPopup, usable, v.spot == Spot::popup);
+    case Piece::limit:
+      choiceRow(p, kLimit, u"Speed limit visibility",
+                {{u"Dynamic", Spot::limitDynamic, s.limitShow == LimitShow::dynamic},
+                 {u"Always", Spot::limitAlways, s.limitShow == LimitShow::always},
+                 {u"Off", Spot::limitOff, s.limitShow == LimitShow::off}},
+                v.spot, !s.simple);
+      if (s.simple) {
+        constexpr std::u16string_view kWhy = u"Needs the ring";
+        text(p, kWhy, kRight - 14 - textWidth(kWhy, 13, Weight::regular), kLimit.y + 22, 13,
+             Weight::regular, kNote);
+      }
       break;
     case Piece::simple:
-      toggle(p, kSimple, u"Simplified speedometer", u"Just your speed, no ring", s.simple, true,
+      toggle(p, kSimple, u"Simplified speedometer", u"Just your speed, no ring", s.simple,
              v.spot == Spot::simple);
       break;
     case Piece::rate:
-      fill(p, kRate, kCard);
-      text(p, u"Speed update rate", kLeft + 14, kRate.y + 22, 16, Weight::bold, kWhite);
-      choices(p, {kLeft + 9, kRate.y + 42, kRowW - 18, 44, 10},
-              {{u"Instant", Spot::instant, s.updateMs == 0},
-               {u"1 s", Spot::oneSecond, s.updateMs == 1000},
-               {u"2 s", Spot::twoSeconds, s.updateMs == 2000}},
-              v.spot);
+      choiceRow(p, kRate, u"Speed update rate",
+                {{u"Instant", Spot::instant, s.updateMs == 0},
+                 {u"1 s", Spot::oneSecond, s.updateMs == 1000},
+                 {u"2 s", Spot::twoSeconds, s.updateMs == 2000}},
+                v.spot);
       break;
     case Piece::dialog: dialog(p, v); break;
   }

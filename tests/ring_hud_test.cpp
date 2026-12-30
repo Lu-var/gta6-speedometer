@@ -172,7 +172,7 @@ TEST_F(Ring, LimitSignSlidesOutNearTheLimit) {
   EXPECT_EQ(g.look.limit, 45);
   RingHud plain{fakeFns(), {}};
   Minimap other;
-  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 40.0f, 20.0f, {.limitPopup = false}, now += 16);
+  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 40.0f, 20.0f, {.limitShow = LimitShow::off}, now += 16);
   EXPECT_EQ(g.look.signOut, 0);
 }
 
@@ -190,7 +190,7 @@ TEST_F(Ring, TurnsPinkOverTheLimitWithAndWithoutTheSign) {
   EXPECT_FALSE(g.look.over);
   RingHud plain{fakeFns(), {}};
   Minimap other;
-  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 22.0f, 20.0f, {.limitPopup = false}, now += 16);
+  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 22.0f, 20.0f, {.limitShow = LimitShow::off}, now += 16);
   EXPECT_TRUE(g.look.over);
   EXPECT_EQ(g.look.signOut, 0);
 }
@@ -275,11 +275,22 @@ TEST_F(Ring, KmhChangesTheNumbersButNotTheBar) {
   EXPECT_EQ(g.look.limit, 70);
 }
 
-TEST_F(Ring, SwitchingThePopupOffHidesTheSignOnly) {
+TEST_F(Ring, AlwaysShowsTheSignEvenAtRest) {
+  Minimap m;
+  const Settings always{.limitShow = LimitShow::always};
+  for (int i = 0; i < 60; ++i) EXPECT_TRUE(frame(m, 0.0f, 45, always));
+  EXPECT_EQ(g.look.signOut, 1);
+  EXPECT_EQ(g.look.limit, 45);
+  EXPECT_FALSE(g.look.over);
+  run(m, 120, 0, 45);  // back to dynamic
+  EXPECT_EQ(g.look.signOut, 0);
+}
+
+TEST_F(Ring, SwitchingTheSignOffHidesTheSignOnly) {
   Minimap m;
   run(m, 60, 50, 45);
   EXPECT_EQ(g.look.signOut, 1);
-  frame(m, 50.0f, 45, {.limitPopup = false});
+  frame(m, 50.0f, 45, {.limitShow = LimitShow::off});
   EXPECT_EQ(g.look.signOut, 0);
   EXPECT_TRUE(g.look.over);
 }

@@ -235,7 +235,7 @@ std::uint64_t onSendEvent(void* queue, std::uint32_t channel, phone::UiEvent* ev
 }
 
 float signTarget(const PhoneApp& app) {
-  return app.popupUsable() && app.settings().limitPopup ? 1.0f : 0.0f;
+  return app.limitUsable() && app.settings().limitShow != LimitShow::off ? 1.0f : 0.0f;
 }
 
 void openApp(UiSide& ui, std::uint64_t now) {
