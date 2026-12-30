@@ -1,4 +1,5 @@
-<img width="2559" height="1439" alt="image" src="https://github.com/user-attachments/assets/7706bdaa-2fbc-4053-bce5-7dc0a5e641ff" />
+
+<img width="2559" height="1439" alt="image" src="https://github.com/user-attachments/assets/7938ea3c-9ab5-4b21-be6b-bf0b5957a9af" />
 
 
 # GTA 6 Speedometer
