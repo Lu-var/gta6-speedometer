@@ -12,7 +12,7 @@ constexpr std::uint32_t kTrack = 0xFF48444F, kTeal = 0xFF23E6CF, kPink = 0xFFFF5
 constexpr float kRingRadius = 45, kRingWidth = 6, kFrom = 135, kSweep = 270;
 constexpr float kSignW = 54, kSignH = 63;
 
-void sign(ShapePainter& p, int mph, float out) {
+void sign(ShapePainter& p, int limit, float out) {
   const float cx = kCentreX - kSignTravel * out;
   const float top = kCentreY - kSignH / 2;
   // The ring covers the sign's right end: centre the lettering in what is left of the plate.
@@ -21,7 +21,7 @@ void sign(ShapePainter& p, int mph, float out) {
   p.roundedRect(cx - kSignW / 2, top, kSignW, kSignH, 9);
   p.layer(0, kInk, 2.1f);
   p.text("Limit", textX, top + 10, 10.5f, 3.6f);
-  const std::string digits = std::to_string(mph);
+  const std::string digits = std::to_string(limit);
   const bool wide = digits.size() > 2;
   p.layer(0, kInk, wide ? 3.2f : 4.4f);
   p.text(digits, textX, top + (wide ? 32.5f : 31), wide ? 16.0f : 20.0f, wide ? 4.8f : 7);
@@ -32,7 +32,7 @@ void sign(ShapePainter& p, int mph, float out) {
 Drawing draw(const Look& look) {
   ShapePainter p;
   const float out = std::clamp(look.signOut, 0.0f, 1.0f);
-  if (out > 0 && look.limitMph > 0) sign(p, look.limitMph, out);
+  if (out > 0 && look.limit > 0) sign(p, look.limit, out);
   // See-through as designed, but solid while the sign is behind it.
   const auto alpha = static_cast<std::uint32_t>(std::lround(255 * (0.9f + 0.1f * std::min(1.0f, out * 4))));
   p.layer(alpha << 24 | kDisc);
@@ -49,7 +49,7 @@ Drawing draw(const Look& look) {
 
 bool looksDifferent(const Look& a, const Look& b) {
   if (a.signOut != b.signOut) return true;
-  if (b.signOut > 0 && a.limitMph != b.limitMph) return true;
+  if (b.signOut > 0 && a.limit != b.limit) return true;
   if (a.over != b.over) return true;
   const float x = std::min(a.mph, kFullMph), y = std::min(b.mph, kFullMph);
   return std::abs(x - y) >= 0.25f || (y == 0) != (x == 0);

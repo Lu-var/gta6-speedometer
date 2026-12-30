@@ -1,6 +1,6 @@
 # GTA 6 Speedometer
 
-A speed ring in **mph** in the bottom right corner of the minimap while you drive. The bar turns pink
+A speed ring in **mph** or **km/h** in the bottom right corner of the minimap while you drive. The bar turns pink
 when you go over the road's speed limit.
 
 There are two versions. Pick one:
@@ -35,7 +35,7 @@ nothing.
 
 | Runner | Status |
 | --- | --- |
-| Darner | Works. Version 0.3.0 was tested in game; later versions only change the start-up checks. |
+| Darner | Works. The version with the sign was tested in game, 0.4.0 included. |
 | Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
 | Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
 | VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
@@ -46,19 +46,23 @@ If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It
 ## Good to know
 
 - Planes and helicopters keep the game's own altimeter, so the speed is not shown there.
-- The ring is full at 120 mph.
+- The ring is full at 120 mph (193 km/h).
 - Off the road there is no speed limit, so there is no sign and the bar stays teal.
 
-## Move it
+## Settings
 
-The first run creates `Speedometer\Speedometer.ini` in the `mods` folder:
+The first run creates `Speedometer\Speedometer.ini` in the `mods` folder. Saving the file changes the
+speedometer while you play.
 
-    [Speedometer]
-    MarginRight=-1
-    MarginBottom=-1
+| Setting | Values | What it does |
+| --- | --- | --- |
+| `Units` | `mph` (normal), `kmh` | Changes the speed and the limit sign. Limits are converted exactly, so 70 mph shows as 113. |
+| `LimitPopup` | `1` (normal), `0` | `0` keeps the speed limit sign away. The bar still turns pink over the limit. Only in the version with the sign. |
+| `Simple` | `0` (normal), `1` | `1` shows only the speed as text, like "57 mph", without the ring and the sign. |
+| `UpdateRate` | `instant` (normal), `1s`, `2s` | How often the speed changes. |
+| `MarginRight`, `MarginBottom` | `-1` (normal), `0` to `4000` | Distance from the minimap's edge in the game's UI units. |
 
-`-1` is the normal place. Any other number is a distance from the minimap's edge in the game's UI
-units. Saving the file moves the speedometer while you play.
+If you already have the file from an older version, the new settings are added to it and yours are kept.
 
 ## How it works
 

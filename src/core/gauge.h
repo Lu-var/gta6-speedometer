@@ -22,8 +22,8 @@ inline constexpr float kNumberRise = 7;
 inline constexpr float kUnitDrop = 22;
 
 struct Look {
-  float mph = 0;
-  int limitMph = 0;
+  float mph = 0;  // how far the bar goes, whatever the units on screen
+  int limit = 0;  // the number on the sign
   float signOut = 0;  // 0 hidden behind the ring, 1 fully out
   bool over = false;  // faster than the limit: the ring's bar turns pink
 

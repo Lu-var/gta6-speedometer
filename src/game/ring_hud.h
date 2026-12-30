@@ -6,8 +6,8 @@
 #include <string>
 
 #include "core/gauge.h"
-#include "core/layout.h"
 #include "core/limit_sign.h"
+#include "core/settings.h"
 
 // The game's own functions the ring needs. Plain pointers so tests can stand in for them.
 struct RingFns {
@@ -27,19 +27,18 @@ struct RingFns {
 };
 
 // Shows the speed ring in the minimap's bottom right corner with three widgets of its own: the
-// painted gauge, the number and "mph". They are added to the minimap's frame once, belong to
+// painted gauge, the number and its unit. They are added to the minimap's frame once, belong to
 // it from then on, and are only hidden and shown after that. The game's widgets are read,
 // never changed. One instance; call it from the minimap's own thread only.
 class RingHud {
  public:
   using LogFn = std::function<void(const std::string&)>;
-  RingHud(const RingFns& fns, bool withLimitSign, LogFn log)
-      : fns_(fns), withLimitSign_(withLimitSign), log_(std::move(log)) {}
+  RingHud(const RingFns& fns, LogFn log) : fns_(fns), log_(std::move(log)) {}
 
   // Before the game's minimap tick. `mps`: speed to show, or nothing to hide the ring.
-  // False: the ring cannot be used on this minimap, show the speed some other way.
+  // False: the ring is not wanted or cannot be used here, show the speed some other way.
   bool tick(std::uintptr_t minimap, std::optional<float> mps, float limitMps,
-            const Margins& margins, std::uint64_t nowMs);
+            const Settings& settings, std::uint64_t nowMs);
 
  private:
   struct Label {
@@ -53,6 +52,7 @@ class RingHud {
     std::uintptr_t ring = 0;
     Label number, unit;
     LimitSign sign;
+    Units units = Units::mph;
     gauge::Look look;
     bool shown = false;
     std::uint8_t onScreen = 0;  // the ring's own "shown" flag, a tick ago
@@ -62,7 +62,7 @@ class RingHud {
     std::uint64_t lastMs = 0;
     std::uint64_t unseenMs = 0;  // how long it should have been on screen without being
     std::uint64_t textMs = 0;
-    int shownMph = -1;
+    int shownSpeed = -1;
     int loggedLimit = 0;
   };
 
@@ -77,7 +77,6 @@ class RingHud {
   void say(const std::string& line) const { if (log_) log_(line); }
 
   RingFns fns_;
-  bool withLimitSign_;
   LogFn log_;
   std::array<Slot, 4> slots_{};
 };

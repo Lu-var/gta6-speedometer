@@ -74,9 +74,9 @@ struct Minimap {
 class Ring : public ::testing::Test {
  protected:
   void SetUp() override { g = {}; }
-  bool frame(Minimap& m, std::optional<float> mph, float limitMph = 0, Margins margins = {}) {
+  bool frame(Minimap& m, std::optional<float> mph, float limitMph = 0, Settings settings = {}) {
     if (mph) *mph /= 2.2369363f;
-    const bool ok = hud.tick(at(m.cm), mph, limitMph / 2.2369363f, margins, now += 16);
+    const bool ok = hud.tick(at(m.cm), mph, limitMph / 2.2369363f, settings, now += 16);
     // The game lays the widgets out: 1.5 units per point, 0.6 wide per letter.
     for (auto& w : g.widgets) {
       if (w.size() == 0x178) { put(at(w), widget::kSize, get<std::array<float, 2>>(at(w), widget::kFixedSize)); continue; }
@@ -88,7 +88,7 @@ class Ring : public ::testing::Test {
   void run(Minimap& m, int n, float mph, float limit = 0) { for (int i = 0; i < n; ++i) EXPECT_TRUE(frame(m, mph, limit)); }
   std::uint64_t now = 1000;
   std::vector<std::string> log;
-  RingHud hud{fakeFns(), true, [this](const std::string& s) { log.push_back(s); }};
+  RingHud hud{fakeFns(), [this](const std::string& s) { log.push_back(s); }};
 };
 
 }  // namespace
@@ -169,10 +169,10 @@ TEST_F(Ring, LimitSignSlidesOutNearTheLimit) {
   EXPECT_EQ(g.look.signOut, 0);
   run(m, 60, 40.2f, 45);
   EXPECT_EQ(g.look.signOut, 1);
-  EXPECT_EQ(g.look.limitMph, 45);
-  RingHud plain{fakeFns(), false, {}};
+  EXPECT_EQ(g.look.limit, 45);
+  RingHud plain{fakeFns(), {}};
   Minimap other;
-  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 40.0f, 20.0f, {}, now += 16);
+  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 40.0f, 20.0f, {.limitPopup = false}, now += 16);
   EXPECT_EQ(g.look.signOut, 0);
 }
 
@@ -188,9 +188,9 @@ TEST_F(Ring, TurnsPinkOverTheLimitWithAndWithoutTheSign) {
   EXPECT_TRUE(g.look.over);
   run(m, 200, 100);
   EXPECT_FALSE(g.look.over);
-  RingHud plain{fakeFns(), false, {}};
+  RingHud plain{fakeFns(), {}};
   Minimap other;
-  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 22.0f, 20.0f, {}, now += 16);
+  for (int i = 0; i < 60; ++i) plain.tick(at(other.cm), 22.0f, 20.0f, {.limitPopup = false}, now += 16);
   EXPECT_TRUE(g.look.over);
   EXPECT_EQ(g.look.signOut, 0);
 }
@@ -199,7 +199,7 @@ TEST_F(Ring, MarginsFromTheIniMoveEverything) {
   Minimap m;
   run(m, 60, 57);
   const float number = get<float>(m.child(2), widget::kMargins + 8);
-  frame(m, 57.0f, 0, {193, -1});
+  frame(m, 57.0f, 0, {.margins = {193, -1}});
   EXPECT_EQ(get<float>(m.child(1), widget::kMargins + 8), 193);
   EXPECT_NEAR(get<float>(m.child(2), widget::kMargins + 8) - number, 99.5, 0.01);
   EXPECT_EQ(get<float>(m.child(1), widget::kMargins + 12), 93.5f);
@@ -253,5 +253,47 @@ TEST_F(Ring, ANewFrameGetsNewWidgets) {
   put(at(m.panel), widget::kParent, at(other.frame));
   run(m, 5, 60);
   EXPECT_EQ(other.count(), 4u);
+  EXPECT_EQ(m.count(), 4u);
+}
+
+TEST_F(Ring, KmhChangesTheNumbersButNotTheBar) {
+  Minimap m;
+  const Settings kmh{.units = Units::kmh};
+  run(m, 60, 70, 70);
+  EXPECT_EQ(g.text[m.child(2)], "70");
+  for (int i = 0; i < 60; ++i) {
+    EXPECT_TRUE(frame(m, 70.0f, 70, kmh));
+    EXPECT_FALSE(g.look.over) << i;  // 113 km/h is not over the 70 mph limit, not even at the switch
+  }
+  EXPECT_EQ(g.text[m.child(2)], "113");
+  EXPECT_EQ(g.text[m.child(3)], "km/h");
+  EXPECT_EQ(g.look.limit, 113);
+  EXPECT_EQ(g.look.signOut, 1);
+  EXPECT_NEAR(g.look.mph, 70, 0.01);
+  run(m, 60, 70, 70);
+  EXPECT_EQ(g.text[m.child(3)], "mph");
+  EXPECT_EQ(g.look.limit, 70);
+}
+
+TEST_F(Ring, SwitchingThePopupOffHidesTheSignOnly) {
+  Minimap m;
+  run(m, 60, 50, 45);
+  EXPECT_EQ(g.look.signOut, 1);
+  frame(m, 50.0f, 45, {.limitPopup = false});
+  EXPECT_EQ(g.look.signOut, 0);
+  EXPECT_TRUE(g.look.over);
+}
+
+TEST_F(Ring, SimpleModePutsTheRingAwayAndAsksForTheText) {
+  Minimap m;
+  const Settings simple{.simple = true};
+  EXPECT_FALSE(frame(m, 30.0f, 0, simple));
+  EXPECT_TRUE(g.widgets.empty());  // never added if never wanted
+  run(m, 60, 30);
+  EXPECT_FALSE(frame(m, 30.0f, 0, simple));
+  for (int i = 1; i < 4; ++i) EXPECT_EQ(get<std::uint8_t>(m.child(i), widget::kVisible), 0);
+  EXPECT_TRUE(frame(m, std::nullopt, 0, simple));
+  run(m, 5, 30);  // and back
+  EXPECT_EQ(get<std::uint8_t>(m.child(1), widget::kVisible), 1);
   EXPECT_EQ(m.count(), 4u);
 }

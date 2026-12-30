@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-#include "core/layout.h"
+#include "core/settings.h"
 
 // The game's own functions the driver calls. Plain pointers so tests can stand in for them.
 struct GameFns {
@@ -25,7 +25,7 @@ class MinimapDriver {
   MinimapDriver(const GameFns& fns, LogFn log) : fns_(fns), log_(std::move(log)) {}
 
   // Around the game's minimap tick. `mps`: speed to show, or nothing to leave the text alone.
-  void beginTick(std::uintptr_t minimap, std::optional<float> mps, const Margins& margins,
+  void beginTick(std::uintptr_t minimap, std::optional<float> mps, const Settings& settings,
                  std::uint64_t nowMs);
   void endTick(std::uintptr_t minimap);
 
@@ -44,6 +44,7 @@ class MinimapDriver {
     std::optional<float> mps;
     std::uint64_t nowMs = 0;
     Margins margins;
+    Units units = Units::mph;
     bool raisedFlag = false;  // we set "altimeter enabled" for this tick
     bool owned = false;       // the text shows our speed
     MovedWidget text;
@@ -51,8 +52,8 @@ class MinimapDriver {
     std::uintptr_t arrow = 0;
     std::uint8_t arrowFlag153 = 0;
     std::uint8_t arrowVisible = 1;
-    int shownMph = -1;
-    int topMph = 0;
+    int shown = -1;  // the number on screen
+    int top = 0;
     std::uint64_t textMs = 0;
     int reportIn = 0;  // ticks until the settled layout is logged
   };

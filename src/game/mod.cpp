@@ -24,24 +24,25 @@ using MinimapFn = void (*)(void*);
 std::uintptr_t gBase = 0;
 MinimapFn gOrigTick = nullptr;
 MinimapFn gOrigAltimeter = nullptr;
-std::atomic<int> gMarginRight{-1};
-std::atomic<int> gMarginBottom{-1};
-std::optional<MinimapDriver> gDriver;  // the plain text, where the ring cannot be used
+std::atomic<Settings> gSettings{};
+bool gHasLimitSign = false;  // this version of the mod
+SpeedSampler gSampler;
+std::optional<MinimapDriver> gDriver;  // the plain text: chosen, or where the ring cannot be used
 std::optional<RingHud> gRing;
 RoadFns gRoad{};
 HookSet gHooks;
 
 void onMinimapTick(void* cm) {
   const auto addr = reinterpret_cast<std::uintptr_t>(cm);
-  const Margins margins{gMarginRight.load(std::memory_order_relaxed),
-                        gMarginBottom.load(std::memory_order_relaxed)};
+  Settings settings = gSettings.load(std::memory_order_relaxed);
+  settings.limitPopup = settings.limitPopup && gHasLimitSign;
   const std::uint64_t now = GetTickCount64();
-  std::optional<float> mps = readPlayerVehicleSpeed(gBase);
+  std::optional<float> mps = gSampler.sample(now, readPlayerVehicleSpeed(gBase), settings.updateMs);
   if (gRing) {
     const float limit = mps ? readRoadLimitMps(gBase, gRoad) : 0;
-    if (gRing->tick(addr, mps, limit, margins, now)) mps.reset();
+    if (gRing->tick(addr, mps, limit, settings, now)) mps.reset();
   }
-  gDriver->beginTick(addr, mps, margins, now);
+  gDriver->beginTick(addr, mps, settings, now);
   gOrigTick(cm);
   gDriver->endTick(addr);
 }
@@ -57,14 +58,12 @@ F gameFn(const rva::Fn& f) {
 
 }  // namespace
 
-void modSetMargins(const Margins& m) {
-  gMarginRight.store(m.right, std::memory_order_relaxed);
-  gMarginBottom.store(m.bottom, std::memory_order_relaxed);
-}
+void modSetSettings(const Settings& s) { gSettings.store(s, std::memory_order_relaxed); }
 
-bool modStart(const ImageInfo& image, Style style, const Margins& margins) {
+bool modStart(const ImageInfo& image, Style style, const Settings& settings) {
   gBase = image.base;
-  modSetMargins(margins);
+  gHasLimitSign = style == Style::ringWithLimitSign;
+  modSetSettings(settings);
   for (const rva::Fn& f : rva::kAll) {
     rva::Bytes16 live;
     std::memcpy(live.data(), reinterpret_cast<const void*>(gBase + f.rva), live.size());
@@ -103,7 +102,7 @@ bool modStart(const ImageInfo& image, Style style, const Margins& margins) {
                           gameFn<void (*)(std::uintptr_t)>(rva::kHeapLeave),
                           gameFn<void* (*)(std::uint64_t, std::uint64_t)>(rva::kHeapAlloc),
                           &gaugeRenderAdopt, &gaugeRenderSet, &gaugeRenderCount},
-                  style == Style::ringWithLimitSign, [](const std::string& s) { logLine(s); });
+                  [](const std::string& s) { logLine(s); });
   } else {
     logLine("shape widgets not as expected: using the plain text");
   }

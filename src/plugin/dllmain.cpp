@@ -31,8 +31,8 @@ std::filesystem::path iniPath() {
 
 DWORD WINAPI worker(LPVOID) {
   using namespace std::chrono_literals;
-  logLine(kStyle == Style::ring ? "Speedometer 0.3.2 loaded: ring"
-                                : "Speedometer 0.3.2 loaded: ring with speed limit sign");
+  logLine(kStyle == Style::ring ? "Speedometer 0.4.0 loaded: ring"
+                                : "Speedometer 0.4.0 loaded: ring with speed limit sign");
   const auto img = findTitleImage(120s);
   if (!img) {
     logLine("GTA VI 1.0.2.1 not found: mod idle");
@@ -56,7 +56,7 @@ DWORD WINAPI worker(LPVOID) {
     const auto now = std::filesystem::last_write_time(ini, ec);
     if (ec || now == seen) continue;
     seen = now;
-    modSetMargins(loadConfig(ini));
+    modSetSettings(loadConfig(ini));
     logLine("ini reloaded");
   }
 }

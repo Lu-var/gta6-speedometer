@@ -16,22 +16,60 @@ struct TempDir {
     std::filesystem::remove_all(dir, ec);
   }
 };
-}  // namespace
 
-TEST(Config, DefaultFileKeepsGameDistances) {
+Settings load(const std::string& text) {
   TempDir t;
+  std::filesystem::create_directories(t.dir);
   const auto ini = t.dir / "Speedometer.ini";
-  EXPECT_EQ(loadConfig(ini), (Margins{-1, -1}));  // no file yet
-  writeDefaultConfig(ini);
-  ASSERT_TRUE(std::filesystem::exists(ini));
-  EXPECT_EQ(loadConfig(ini), (Margins{-1, -1}));
+  std::ofstream(ini) << "[Speedometer]\n" << text;
+  return loadConfig(ini);
 }
 
-TEST(Config, ReadsClampsAndNeverOverwrites) {
+std::string contents(const std::filesystem::path& p) {
+  std::ifstream f(p, std::ios::binary);
+  return {std::istreambuf_iterator<char>(f), {}};
+}
+}  // namespace
+
+TEST(Config, DefaultFileMeansTheDefaults) {
+  TempDir t;
+  const auto ini = t.dir / "Speedometer.ini";
+  EXPECT_EQ(loadConfig(ini), Settings{});  // no file yet
+  writeDefaultConfig(ini);
+  ASSERT_TRUE(std::filesystem::exists(ini));
+  EXPECT_EQ(loadConfig(ini), Settings{});
+  const std::string first = contents(ini);
+  writeDefaultConfig(ini);  // nothing is missing from it
+  EXPECT_EQ(contents(ini), first);
+}
+
+TEST(Config, ReadsEverySetting) {
+  EXPECT_EQ(load("Units=kmh\nLimitPopup=0\nSimple=1\nUpdateRate=2s\nMarginRight=40\nMarginBottom=99999\n"),
+            (Settings{{40, 4000}, Units::kmh, false, true, 2000}));
+}
+
+TEST(Config, IsForgivingAboutSpelling) {
+  for (const char* v : {"kmh", "KMH", "km/h", "Km / h", "kph"})
+    EXPECT_EQ(load(std::string("Units=") + v).units, Units::kmh) << v;
+  for (const char* v : {"1s", "1 s", "1S", "1"})
+    EXPECT_EQ(load(std::string("UpdateRate=") + v).updateMs, 1000u) << v;
+  for (const char* v : {"off", "No", "false", "0"}) EXPECT_FALSE(load(std::string("LimitPopup=") + v).limitPopup) << v;
+  for (const char* v : {"on", "Yes", "TRUE", "1"}) EXPECT_TRUE(load(std::string("Simple=") + v).simple) << v;
+}
+
+TEST(Config, NonsenseMeansTheDefault) {
+  EXPECT_EQ(load("Units=furlongs\nLimitPopup=maybe\nSimple=\nUpdateRate=-5\n"), Settings{});
+}
+
+TEST(Config, AnOlderFileGetsTheNewSettingsAndKeepsItsOwn) {
   TempDir t;
   const auto ini = t.dir / "Speedometer.ini";
   std::filesystem::create_directories(t.dir);
-  std::ofstream(ini) << "[Speedometer]\nMarginRight=40\nMarginBottom=99999\n";
+  std::ofstream(ini) << "; mine\n[Speedometer]\nMarginRight=40\n; note\nMarginBottom=20\nSimple=1\n";
   writeDefaultConfig(ini);
-  EXPECT_EQ(loadConfig(ini), (Margins{40, 4000}));
+  EXPECT_EQ(loadConfig(ini), (Settings{.margins = {40, 20}, .simple = true}));
+  const std::string s = contents(ini);
+  for (const char* part : {"; mine", "; note", "MarginRight=40", "Simple=1", "Units=mph", "LimitPopup=1", "UpdateRate=instant"})
+    EXPECT_NE(s.find(part), std::string::npos) << part << " in\n" << s;
+  EXPECT_EQ(s.find("Simple=0"), std::string::npos);
 }

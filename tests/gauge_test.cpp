@@ -51,10 +51,10 @@ std::string svg(const Drawing& d) {
 }  // namespace
 
 TEST(Gauge, SignIsOnlyPaintedWhenOut) {
-  const auto hidden = gauge::draw({.mph = 40, .limitMph = 45, .signOut = 0});
+  const auto hidden = gauge::draw({.mph = 40, .limit = 45, .signOut = 0});
   EXPECT_EQ(hidden, gauge::draw({.mph = 40}));
   EXPECT_EQ(hidden.fills.size(), 1u);  // the disc alone
-  EXPECT_EQ(gauge::draw({.mph = 40, .limitMph = 45, .signOut = 1}).fills.size(), 2u);
+  EXPECT_EQ(gauge::draw({.mph = 40, .limit = 45, .signOut = 1}).fills.size(), 2u);
 }
 
 TEST(Gauge, RingFillsWithSpeedAndTurnsPinkOverTheLimit) {

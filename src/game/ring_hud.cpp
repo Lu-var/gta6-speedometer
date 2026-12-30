@@ -69,7 +69,13 @@ RingHud::Slot* RingHud::slotFor(std::uintptr_t minimap, bool create) {
 }
 
 bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limitMps,
-                   const Margins& margins, std::uint64_t nowMs) {
+                   const Settings& settings, std::uint64_t nowMs) {
+  if (settings.simple) {  // put the ring away; the plain text takes over
+    Settings ring = settings;
+    ring.simple = false;
+    tick(minimap, std::nullopt, 0, ring, nowMs);
+    return !mps;
+  }
   std::uint32_t mode = 0;
   if (!readAt(minimap + minimap::kMode, mode)) return true;
   if (mode == 2) mps.reset();  // the full map
@@ -99,17 +105,23 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
     }
   }
 
-  const int mph = mphFromMps(*mps);
+  if (s->units != settings.units) {
+    s->units = settings.units;
+    s->sign = {};
+    s->shownSpeed = -1;
+    s->loggedLimit = 0;
+  }
+  const int speed = speedFromMps(*mps, s->units);
   gauge::Look look{.mph = *mps * 2.2369363f};
-  s->sign.update(nowMs, mph, postedMphFromMps(limitMps));
+  s->sign.update(nowMs, speed, postedLimitFromMps(limitMps, s->units), s->units);
   look.over = s->sign.over();
-  if (withLimitSign_) {
-    look.limitMph = s->sign.limitMph();
+  if (settings.limitPopup) {
+    look.limit = s->sign.limit();
     look.signOut = s->sign.out();
   }
-  if (s->sign.limitMph() != s->loggedLimit) {
-    s->loggedLimit = s->sign.limitMph();
-    say("road limit " + std::to_string(s->loggedLimit) + " mph");
+  if (s->sign.limit() != s->loggedLimit) {
+    s->loggedLimit = s->sign.limit();
+    say("road limit " + speedText(s->loggedLimit, s->units));
   }
   const bool first = !s->shown;
   // A repaint asked for while the minimap was hidden never happened: ask again.
@@ -122,13 +134,14 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
     fns_.markDirty(ptr(s->ring), widget::kDirtyShape);
     s->look = look;
   }
-  if (s->shownMph < 0 || (mph != s->shownMph && nowMs - s->textMs >= kTextIntervalMs)) {
-    s->shownMph = mph;
+  if (s->shownSpeed < 0 || (speed != s->shownSpeed && nowMs - s->textMs >= kTextIntervalMs)) {
+    s->shownSpeed = speed;
     s->textMs = nowMs;
   }
-  setLabel(s->number, std::to_string(s->shownMph),
-           s->shownMph > 99 ? gauge::kWideNumberPoints : gauge::kNumberPoints);
-  setLabel(s->unit, "mph", gauge::kUnitPoints);
+  setLabel(s->number, std::to_string(s->shownSpeed),
+           s->shownSpeed > 99 ? gauge::kWideNumberPoints : gauge::kNumberPoints);
+  setLabel(s->unit, unitText(s->units), gauge::kUnitPoints);
+  const Margins& margins = settings.margins;
 
   const float right = margins.right < 0 ? kDefaultMargin : static_cast<float>(margins.right);
   const float bottom = margins.bottom < 0 ? kDefaultMargin : static_cast<float>(margins.bottom);
@@ -226,7 +239,7 @@ void RingHud::bind(Slot& s, std::uintptr_t panel, const std::uintptr_t (&widgets
   s.unit = Label{.widget = widgets[2]};
   for (Label* l : {&s.number, &s.unit}) readAt(l->widget + widget::kPointSize, l->points);
   s.shown = s.painted = false;
-  s.shownMph = -1;
+  s.shownSpeed = -1;
   s.unseenMs = 0;
   s.paintsBefore = fns_.paintCount();
 }
@@ -276,7 +289,7 @@ bool RingHud::working(Slot& s, std::uint64_t nowMs) {
     s.painted = true;
     char b[200];
     std::snprintf(b, sizeof b,
-                  "ring on screen: box %.1fx%.1f, number %.1fx%.1f at %d points, mph %.1fx%.1f at "
+                  "ring on screen: box %.1fx%.1f, number %.1fx%.1f at %d points, unit %.1fx%.1f at "
                   "%d points",
                   ring[0], ring[1], number[0], number[1], s.number.points, unit[0], unit[1],
                   s.unit.points);

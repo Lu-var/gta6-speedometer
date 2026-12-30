@@ -61,10 +61,10 @@ class Driver : public ::testing::Test {
     gHorizonHidden = -1;
   }
   // One frame as the game runs it. Returns true if the game's own altimeter code ran.
-  bool frame(Minimap& m, std::optional<float> mps, Margins margins = {}) {
+  bool frame(Minimap& m, std::optional<float> mps, Settings settings = {}) {
     now += 100;
     const std::uintptr_t cm = at(m.cm);
-    d.beginTick(cm, mps, margins, now);
+    d.beginTick(cm, mps, settings, now);
     bool gameRan = false;
     if (m.flag(minimap::kAltimeterEnabled) == 1) gameRan = !d.updateAltimeter(cm);
     d.endTick(cm);
@@ -130,7 +130,7 @@ TEST_F(Driver, LayoutIsOnlyRedoneWhenItChanges) {
   EXPECT_EQ(gInvalidated[m.panel.data()], 1);
   EXPECT_EQ(gTexts.size(), 1u);
   // New margins from the ini, then back to the originals on release.
-  frame(m, 10.0f, {40, 20});
+  frame(m, 10.0f, {.margins = {40, 20}});
   EXPECT_EQ(m.right(m.panel), 40.0f);
   EXPECT_EQ(gInvalidated[m.panel.data()], 2);
   frame(m, std::nullopt);
@@ -189,4 +189,13 @@ TEST_F(Driver, TextUpdatesAreThrottledAndSettledLayoutIsLogged) {
   int settled = 0;
   for (const auto& l : log) settled += l.starts_with("speed layout: panel");
   EXPECT_EQ(settled, 1);
+}
+
+TEST_F(Driver, ChangingTheUnitsRewritesTheText) {
+  Minimap m;
+  frame(m, 26.8224f);
+  frame(m, 26.8224f, {.units = Units::kmh});
+  EXPECT_EQ(gTexts, (std::vector<std::string>{"60 mph", "97 km/h"}));
+  frame(m, std::nullopt, {.units = Units::kmh});
+  EXPECT_TRUE(log.back().ends_with("top speed shown 97 km/h")) << log.back();
 }

@@ -1,9 +1,10 @@
 #pragma once
 #include <filesystem>
 
-#include "core/layout.h"
+#include "core/settings.h"
 
-// Writes the commented default ini if there is none. Never overwrites.
+// Writes the commented default ini if there is none. To one from an older version it adds the
+// settings that are missing; what is already there is never changed.
 void writeDefaultConfig(const std::filesystem::path& ini);
 // Missing or unreadable values come back as the defaults.
-Margins loadConfig(const std::filesystem::path& ini);
+Settings loadConfig(const std::filesystem::path& ini);
