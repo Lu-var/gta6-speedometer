@@ -11,3 +11,4 @@ struct PhoneHost {
 // of its own. False, and nothing changed, if the game's code is not as expected. The speedometer
 // does not depend on it.
 bool phoneStart(const ImageInfo& image, const PhoneHost& host);
+void phoneStop();

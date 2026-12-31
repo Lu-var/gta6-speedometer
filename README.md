@@ -39,6 +39,12 @@ installed, only one of them works.
 
 **To remove it,** delete the `.asi` file. Your saves are never touched.
 
+### PengVIn on Linux
+
+Build the native mod with `tools/build-linux.sh`, then copy the resulting `build-linux/speedometer/` folder into the mods directory configured in PengVIn. Enable **Speedometer** in the launcher's **Mods** tab. The upstream phone settings app is included; settings are also available in PengVIn's Mods menu.
+
+Tested in game on Linux: the speedometer, the speed limit sign and the phone settings app all work.
+
 ## Does it work with my runner?
 
 You need the Xbox Series X version of the game, build **1.0.2.1**. On any other build the mod does
@@ -50,9 +56,9 @@ nothing.
 | Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
 | Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
 | VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
-| PengVIn | Does not work. PengVIn runs on Linux and this is a Windows mod. |
+| PengVIn | Works. Linux native-mod port included and tested in game (speedometer, limit sign and phone settings). Requires the PengVIn mod ABI 1.6 or newer. |
 
-If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It says why.
+If nothing shows up, check `Speedometer\Speedometer.log` (Windows) or `mods/.pengvin/logs/speedometer.log` (PengVIn). It says why.
 
 ## Good to know
 
@@ -102,11 +108,21 @@ it expects.
 
 ## Build it yourself
 
+### Windows
+
 You need the Visual Studio 2022 Build Tools (C++) and CMake 3.28 or newer.
 
     powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Config Release
 
 The five `.asi` files end up in `build\Release`. `tools\package.ps1` packs them into zips in `dist`.
+
+### Linux (PengVIn)
+
+You need GCC 13 or newer. The PengVIn mod API header is vendored under `third_party/pengvin-mod/`.
+
+    sh tools/build-linux.sh
+
+The package is written to `build-linux/speedometer/`.
 
 ## Credits
 

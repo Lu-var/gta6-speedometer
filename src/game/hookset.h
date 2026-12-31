@@ -6,7 +6,7 @@
 
 struct HookSpec {
   std::uint32_t rva;                      // function entry, relative to image base
-  std::span<const std::uint8_t> prologue; // bytes expected at the entry
+  std::span<const std::uint8_t> prologue; // expected bytes; Linux validates then asks host to decode
   void* detour;
   void** original;                        // receives the trampoline (may be null)
 };
@@ -34,6 +34,7 @@ class HookSet {
 
  private:
   std::vector<void*> targets_;
+  std::vector<std::uint64_t> handles_;
   bool initialised_ = false;
   bool ownsMinHook_ = false;  // a second set in this module shares it
 };

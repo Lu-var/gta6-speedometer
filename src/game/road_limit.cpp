@@ -1,6 +1,10 @@
 #include "game/road_limit.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "linux/host.h"
+#endif
 
 #include <cmath>
 #include <limits>
@@ -11,7 +15,22 @@
 namespace {
 
 // The game's own read-only lookups, guarded like every other read.
+#ifndef _WIN32
+struct FindNodeCall {
+  const RoadFns* fns;
+  std::uint32_t id;
+  std::uintptr_t node;
+};
+
+void findNodeGuarded(std::uintptr_t arg) {
+  auto& call = *reinterpret_cast<FindNodeCall*>(arg);
+  const std::uintptr_t route = call.fns->vehicleRoute(call.id);
+  call.node = route ? call.fns->routeRoadNode(route) : 0;
+}
+#endif
+
 std::uintptr_t findNode(const RoadFns& fns, std::uint32_t id) {
+#ifdef _WIN32
   __try {
     const std::uintptr_t route = fns.vehicleRoute(id);
     return route ? fns.routeRoadNode(route) : 0;
@@ -19,6 +38,10 @@ std::uintptr_t findNode(const RoadFns& fns, std::uint32_t id) {
                                                                : EXCEPTION_CONTINUE_SEARCH) {
     return 0;
   }
+#else
+  FindNodeCall call{&fns, id, 0};
+  return runGuarded(&findNodeGuarded, reinterpret_cast<std::uintptr_t>(&call)) ? call.node : 0;
+#endif
 }
 
 }  // namespace

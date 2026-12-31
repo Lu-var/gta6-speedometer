@@ -6,20 +6,21 @@
 #include <string>
 #include <vector>
 
+#include "game/abi.h"
 #include "phone/app_drawing.h"
 
 // The game's functions the phone screen needs, and drawn_shape.h. Plain pointers so tests can
 // stand in for them.
 struct ScreenFns {
-  void* (*newShape)();
-  std::uint8_t (*insertChild)(void* panel, void* child, std::uint32_t index);
-  void (*markDirty)(void* widget, std::uint32_t flags);
-  void (*setVisible)(void* widget, std::uint8_t visible);
-  void (*setText)(void* widget, const char* text);
-  void (*invalidateLayout)(void* widget);
-  void* (*heapEnter)(void* saved, std::uint32_t heap);
-  void (*heapLeave)(std::uintptr_t saved);
-  void* (*heapAlloc)(std::uint64_t align, std::uint64_t size);
+  void* (GAME_ABI *newShape)();
+  std::uint8_t (GAME_ABI *insertChild)(void* panel, void* child, std::uint32_t index);
+  void (GAME_ABI *markDirty)(void* widget, std::uint32_t flags);
+  void (GAME_ABI *setVisible)(void* widget, std::uint8_t visible);
+  void (GAME_ABI *setText)(void* widget, const char* text);
+  void (GAME_ABI *invalidateLayout)(void* widget);
+  void* (GAME_ABI *heapEnter)(void* saved, std::uint32_t heap);
+  void (GAME_ABI *heapLeave)(std::uintptr_t saved);
+  void* (GAME_ABI *heapAlloc)(std::uint64_t align, std::uint64_t size);
   std::uint64_t (*adopt)(std::uintptr_t shape);
   void (*setDrawing)(std::uintptr_t shape, Drawing drawing);
   bool (*alive)(std::uintptr_t shape, std::uint64_t id);
