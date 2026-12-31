@@ -4,8 +4,9 @@
 
 #include "core/speed.h"
 
-// Posted limit from the road's own metres per second; nothing if it makes no sense. Limits are
-// whole fives in mph, so in km/h they are that sign converted (70 mph is 113).
+// Posted limit from the road's own metres per second; nothing if it makes no sense. In mph the
+// limits are whole fives (posted signs), so the value is rounded to the nearest five; in km/h it
+// is the road's number converted directly (70 mph is 113).
 std::optional<int> postedLimitFromMps(float mps, Units units);
 
 // Follows the road's limit. The sign is out within 5 mph (8 km/h) of it or above; `over` is above

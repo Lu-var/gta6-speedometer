@@ -5,9 +5,10 @@
 
 std::optional<int> postedLimitFromMps(float mps, Units units) {
   if (!std::isfinite(mps) || mps <= 0 || mps > 90) return std::nullopt;
+  if (units == Units::kmh) return static_cast<int>(std::lround(mps * 3.6f));
   const int mph = static_cast<int>(std::lround(mps * 2.23694f / 5)) * 5;
   if (mph <= 0) return std::nullopt;
-  return units == Units::kmh ? static_cast<int>(std::lround(mph * 1.609344f)) : mph;
+  return mph;
 }
 
 void LimitSign::update(std::uint64_t nowMs, int speed, std::optional<int> limit,
