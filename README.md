@@ -21,6 +21,9 @@ There are five versions. Pick one:
 | `SpeedometerKmhLimit.zip` | km/h | yes | no |
 | `SpeedometerKmh.zip` | km/h | no | no |
 
+These downloads are for Windows. On Linux, **only the version with the phone app is supported**, and you build it
+yourself: see [Linux with PengVIn](#linux-with-pengvin).
+
 The speed limit sign slides out when you are within 5 mph (8 km/h) of the limit or over it. You can also keep it
 out all the time or turn it off.
 
@@ -47,6 +50,8 @@ installed, only one of them works.
 
 ### Linux with PengVIn
 
+**Only the version with the phone app supports Linux.** The other four versions are for Windows only.
+
 PengVIn uses a separate native package instead of the Windows `.asi` files. Build it with
 `tools/build-linux.sh`, then copy the generated `build-linux/speedometer/` folder into the mods directory configured
 in PengVIn. Enable **Speedometer** in the launcher. On Linux, settings are available in PengVIn's Mods menu and
@@ -67,7 +72,7 @@ nothing.
 | Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
 | Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
 | VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
-| PengVIn | Works. Linux native-mod port included and tested in game (speedometer, limit sign and phone settings). Requires the PengVIn mod ABI 1.6 or newer. |
+| PengVIn | Works, but only the version with the phone app. Linux native-mod port included and tested in game (speedometer, limit sign and phone settings). Requires the PengVIn mod ABI 1.6 or newer. |
 
 If nothing shows up, check `Speedometer\Speedometer.log` (Windows) or `mods/.pengvin/logs/speedometer.log` (PengVIn). It says why.
 
