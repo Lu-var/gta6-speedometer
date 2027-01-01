@@ -157,24 +157,30 @@ void registerSettings(const pengvin_config_api_t& config) {
   applySettings();
 }
 
+// From the phone app, which has no margins or number sizes to change. The host calls changed...()
+// only at its next tick, and the app reads currentSettings() before that: keep the new values here
+// first, or the app would go back to the old ones for a moment.
 void changeSettings(const Settings& settings) {
-  modSetSettings(settings);
+  const std::uint32_t units = settings.units == Units::kmh ? 1 : 0;
+  const std::uint32_t limit = settings.limitShow == LimitShow::always ? 1
+                              : settings.limitShow == LimitShow::off  ? 2
+                                                                      : 0;
+  const std::uint32_t updateRate = settings.updateMs >= 2000 ? 2 : settings.updateMs >= 1000 ? 1 : 0;
+  gUnits = units;
+  gLimit = limit;
+  gSimple = settings.simple;
+  gUpdateRate = updateRate;
+  applySettings();
+
   const HostUse host;
   if (!host) return;
   const auto& config = host->config;
-  if (gConfigIds.units && config.set_choice)
-    config.set_choice(config.ctx, gConfigIds.units, settings.units == Units::kmh ? 1 : 0);
-  if (gConfigIds.limit && config.set_choice) {
-    const auto value = settings.limitShow == LimitShow::always ? 1u
-                       : settings.limitShow == LimitShow::off ? 2u
-                                                              : 0u;
-    config.set_choice(config.ctx, gConfigIds.limit, value);
-  }
-  if (gConfigIds.simple && config.set_bool) config.set_bool(config.ctx, gConfigIds.simple, settings.simple);
-  if (gConfigIds.updateRate && config.set_choice) {
-    const auto value = settings.updateMs >= 2000 ? 2u : settings.updateMs >= 1000 ? 1u : 0u;
-    config.set_choice(config.ctx, gConfigIds.updateRate, value);
-  }
+  if (gConfigIds.units && config.set_choice) config.set_choice(config.ctx, gConfigIds.units, units);
+  if (gConfigIds.limit && config.set_choice) config.set_choice(config.ctx, gConfigIds.limit, limit);
+  if (gConfigIds.simple && config.set_bool)
+    config.set_bool(config.ctx, gConfigIds.simple, settings.simple);
+  if (gConfigIds.updateRate && config.set_choice)
+    config.set_choice(config.ctx, gConfigIds.updateRate, updateRate);
 }
 
 void shutdown(std::uintptr_t) {
