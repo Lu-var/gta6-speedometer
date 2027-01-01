@@ -89,7 +89,8 @@ If the app cannot be added, the speedometer still works and the log says why.
 ### In a file (every Windows version)
 
 The first run creates `Speedometer\Speedometer.ini` in the `mods` folder. Saving the file changes the
-speedometer while you play.
+speedometer while you play. The Linux PengVIn build exposes the two number-size settings in its host
+configuration panel instead.
 
 | Setting | Values | What it does |
 | --- | --- | --- |
@@ -98,6 +99,8 @@ speedometer while you play.
 | `Simple` | `0` (normal), `1` | `1` shows only the speed as text, like "57 mph", without the ring and the sign. |
 | `UpdateRate` | `instant` (normal), `1s`, `2s` | How often the speed changes. |
 | `MarginRight`, `MarginBottom` | `-1` (normal), `0` to `4000` | Distance from the minimap's edge in the game's UI units. |
+| `NumberPoints` | `40` (normal), `8` to `100` | Font size for one- and two-digit speeds, in UI points. |
+| `WideNumberPoints` | `32` (normal), `8` to `100` | Font size for three-digit speeds, in UI points. |
 
 If you already have the file from an older version, the new settings are added to it and yours are kept.
 

@@ -62,7 +62,18 @@ TEST(Config, IsForgivingAboutSpelling) {
 }
 
 TEST(Config, NonsenseMeansTheDefault) {
-  EXPECT_EQ(load("Units=furlongs\nLimitPopup=maybe\nSimple=\nUpdateRate=-5\n"), Settings{});
+  EXPECT_EQ(load("Units=furlongs\nLimitPopup=maybe\nSimple=\nUpdateRate=-5\nNumberPoints=large\n"
+                 "WideNumberPoints=32px\n"),
+            Settings{});
+}
+
+TEST(Config, ReadsAndClampsNumberSizes) {
+  const Settings sizes = load("NumberPoints=52\nWideNumberPoints=27\n");
+  EXPECT_EQ(sizes.numberPoints, 52);
+  EXPECT_EQ(sizes.wideNumberPoints, 27);
+  const Settings clamped = load("NumberPoints=1\nWideNumberPoints=500\n");
+  EXPECT_EQ(clamped.numberPoints, gauge::kMinNumberPoints);
+  EXPECT_EQ(clamped.wideNumberPoints, gauge::kMaxNumberPoints);
 }
 
 TEST(Config, AnOlderFileGetsTheNewSettingsAndKeepsItsOwn) {
@@ -73,7 +84,9 @@ TEST(Config, AnOlderFileGetsTheNewSettingsAndKeepsItsOwn) {
   writeDefaultConfig(ini, true);
   EXPECT_EQ(loadConfig(ini), (Settings{.margins = {40, 20}, .simple = true}));
   const std::string s = contents(ini);
-  for (const char* part : {"; mine", "; note", "MarginRight=40", "Simple=1", "Units=mph", "LimitPopup=dynamic", "UpdateRate=instant"})
+  for (const char* part : {"; mine", "; note", "MarginRight=40", "Simple=1", "Units=mph",
+                           "LimitPopup=dynamic", "UpdateRate=instant", "NumberPoints=40",
+                           "WideNumberPoints=32"})
     EXPECT_NE(s.find(part), std::string::npos) << part << " in\n" << s;
   EXPECT_EQ(s.find("Simple=0"), std::string::npos);
 }
@@ -87,7 +100,8 @@ TEST(Config, WhatThePhoneAppSavesIsReadBack) {
     for (const LimitShow show : {LimitShow::dynamic, LimitShow::always, LimitShow::off}) {
       const bool on = show == LimitShow::always;
       const Settings s{.margins = {12, -1}, .units = on ? Units::kmh : Units::mph,
-                       .limitShow = show, .simple = on, .updateMs = ms};
+                       .limitShow = show, .simple = on, .updateMs = ms,
+                       .numberPoints = 53, .wideNumberPoints = 29};
       saveConfig(ini, s);
       EXPECT_EQ(loadConfig(ini), s);
     }

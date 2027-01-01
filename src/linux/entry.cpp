@@ -21,6 +21,8 @@ struct ConfigIds {
   pengvin_config_id_t updateRate = 0;
   pengvin_config_id_t marginRight = 0;
   pengvin_config_id_t marginBottom = 0;
+  pengvin_config_id_t numberPoints = 0;
+  pengvin_config_id_t wideNumberPoints = 0;
 } gConfigIds;
 
 std::atomic<std::uint32_t> gUnits{0};
@@ -29,6 +31,8 @@ std::atomic<bool> gSimple{false};
 std::atomic<std::uint32_t> gUpdateRate{0};
 std::atomic<std::int64_t> gMarginRight{-1};
 std::atomic<std::int64_t> gMarginBottom{-1};
+std::atomic<std::int64_t> gNumberPoints{gauge::kNumberPoints};
+std::atomic<std::int64_t> gWideNumberPoints{gauge::kWideNumberPoints};
 std::thread gPhoneThread;
 
 const pengvin_utf8_t kUnits[]{PENGVIN_UTF8_LIT("mph"), PENGVIN_UTF8_LIT("km/h")};
@@ -53,6 +57,10 @@ Settings currentSettings() {
   }
   settings.margins = {static_cast<int>(std::clamp<std::int64_t>(gMarginRight.load(), -1, 4000)),
                       static_cast<int>(std::clamp<std::int64_t>(gMarginBottom.load(), -1, 4000))};
+  settings.numberPoints = static_cast<int>(std::clamp<std::int64_t>(
+      gNumberPoints.load(), gauge::kMinNumberPoints, gauge::kMaxNumberPoints));
+  settings.wideNumberPoints = static_cast<int>(std::clamp<std::int64_t>(
+      gWideNumberPoints.load(), gauge::kMinNumberPoints, gauge::kMaxNumberPoints));
   return settings;
 }
 
@@ -80,6 +88,15 @@ void changedMarginRight(std::uintptr_t, pengvin_config_id_t, std::int64_t value)
 }
 void changedMarginBottom(std::uintptr_t, pengvin_config_id_t, std::int64_t value) {
   gMarginBottom = std::clamp<std::int64_t>(value, -1, 4000);
+  applySettings();
+}
+void changedNumberPoints(std::uintptr_t, pengvin_config_id_t, std::int64_t value) {
+  gNumberPoints = std::clamp<std::int64_t>(value, gauge::kMinNumberPoints, gauge::kMaxNumberPoints);
+  applySettings();
+}
+void changedWideNumberPoints(std::uintptr_t, pengvin_config_id_t, std::int64_t value) {
+  gWideNumberPoints =
+      std::clamp<std::int64_t>(value, gauge::kMinNumberPoints, gauge::kMaxNumberPoints);
   applySettings();
 }
 
@@ -120,6 +137,22 @@ void registerSettings(const pengvin_config_api_t& config) {
       changedMarginBottom, 0);
   if (gConfigIds.marginBottom && config.get_int)
     gMarginBottom = config.get_int(config.ctx, gConfigIds.marginBottom);
+
+  gConfigIds.numberPoints = config.register_int(
+      config.ctx, PENGVIN_UTF8_LIT("number_points"), PENGVIN_UTF8_LIT("2-digit number size"),
+      PENGVIN_UTF8_LIT("Text size for speeds up to 99; measured in UI points."),
+      gauge::kNumberPoints, gauge::kMinNumberPoints, gauge::kMaxNumberPoints, 1, changedNumberPoints,
+      0);
+  if (gConfigIds.numberPoints && config.get_int)
+    gNumberPoints = config.get_int(config.ctx, gConfigIds.numberPoints);
+
+  gConfigIds.wideNumberPoints = config.register_int(
+      config.ctx, PENGVIN_UTF8_LIT("wide_number_points"), PENGVIN_UTF8_LIT("3-digit number size"),
+      PENGVIN_UTF8_LIT("Text size for speeds of 100 or more; measured in UI points."),
+      gauge::kWideNumberPoints, gauge::kMinNumberPoints, gauge::kMaxNumberPoints, 1,
+      changedWideNumberPoints, 0);
+  if (gConfigIds.wideNumberPoints && config.get_int)
+    gWideNumberPoints = config.get_int(config.ctx, gConfigIds.wideNumberPoints);
 
   applySettings();
 }

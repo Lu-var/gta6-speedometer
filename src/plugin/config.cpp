@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cwchar>
 #include <cwctype>
 #include <fstream>
 #include <span>
@@ -36,9 +37,19 @@ bool readSwitch(const std::filesystem::path& ini, const wchar_t* key, bool norma
   return normal;
 }
 
+int readNumberPoints(const std::filesystem::path& ini, const wchar_t* key, int fallback) {
+  const std::wstring s = read(ini, key);
+  if (s.empty()) return fallback;
+  wchar_t* end = nullptr;
+  const long value = std::wcstol(s.c_str(), &end, 10);
+  if (end == s.c_str() || *end) return fallback;
+  return std::clamp(static_cast<int>(value), gauge::kMinNumberPoints, gauge::kMaxNumberPoints);
+}
+
 void addMissing(const std::filesystem::path& ini, bool withUnits) {
   constexpr const wchar_t* kNew[][2]{
-      {L"Units", L"mph"}, {L"LimitPopup", L"dynamic"}, {L"Simple", L"0"}, {L"UpdateRate", L"instant"}};
+      {L"Units", L"mph"}, {L"LimitPopup", L"dynamic"}, {L"Simple", L"0"},
+      {L"UpdateRate", L"instant"}, {L"NumberPoints", L"40"}, {L"WideNumberPoints", L"32"}};
   for (const auto& [key, value] : std::span(kNew).subspan(withUnits ? 0 : 1))
     if (read(ini, key, L"?") == L"?") WritePrivateProfileStringW(kSection, key, value, ini.c_str());
 }
@@ -62,6 +73,9 @@ void writeDefaultConfig(const std::filesystem::path& ini, bool withUnits) {
        "Simple=0\r\n"
        "; How often the speed changes: instant, 1s or 2s.\r\n"
        "UpdateRate=instant\r\n"
+       "; Text size in UI points (8 to 100).\r\n"
+       "NumberPoints=40\r\n"
+       "WideNumberPoints=32\r\n"
        "; Distance from the right and bottom edges of the minimap, in the game's own UI units\r\n"
        "; (0 to 4000). -1 is the normal place.\r\n"
        "MarginRight=-1\r\n"
@@ -75,6 +89,8 @@ Settings loadConfig(const std::filesystem::path& ini) {
   };
   Settings s;
   s.margins = {margin(L"MarginRight"), margin(L"MarginBottom")};
+  s.numberPoints = readNumberPoints(ini, L"NumberPoints", s.numberPoints);
+  s.wideNumberPoints = readNumberPoints(ini, L"WideNumberPoints", s.wideNumberPoints);
   if (isOneOf(read(ini, L"Units"), {L"kmh", L"km/h", L"kph"})) s.units = Units::kmh;
   // Before 0.6.0 this was a switch, which is still understood.
   if (read(ini, L"LimitPopup") == L"always") s.limitShow = LimitShow::always;
@@ -96,4 +112,10 @@ void saveConfig(const std::filesystem::path& ini, const Settings& s) {
                                                         : L"dynamic");
   write(L"Simple", s.simple ? L"1" : L"0");
   write(L"UpdateRate", !s.updateMs ? L"instant" : s.updateMs == 1000 ? L"1s" : L"2s");
+  const auto numberPoints = std::to_wstring(std::clamp(s.numberPoints, gauge::kMinNumberPoints,
+                                                       gauge::kMaxNumberPoints));
+  const auto wideNumberPoints = std::to_wstring(std::clamp(
+      s.wideNumberPoints, gauge::kMinNumberPoints, gauge::kMaxNumberPoints));
+  write(L"NumberPoints", numberPoints.c_str());
+  write(L"WideNumberPoints", wideNumberPoints.c_str());
 }

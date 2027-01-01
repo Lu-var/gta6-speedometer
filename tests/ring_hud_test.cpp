@@ -163,6 +163,18 @@ TEST_F(Ring, ThreeDigitsShrink) {
   EXPECT_LT(get<std::int16_t>(m.child(2), widget::kPointSize), big);
 }
 
+TEST_F(Ring, NumberSizesAreConfigurableForTwoAndThreeDigits) {
+  Minimap m;
+  const Settings sizes{.numberPoints = 48, .wideNumberPoints = 26};
+  for (int i = 0; i < 60; ++i) ASSERT_TRUE(frame(m, 55, 0, sizes));
+  EXPECT_EQ(get<std::int16_t>(m.child(2), widget::kPointSize), 48);
+  const Settings changed{.numberPoints = 41, .wideNumberPoints = 21};
+  ASSERT_TRUE(frame(m, 55, 0, changed));  // resize even though the displayed speed did not change
+  EXPECT_EQ(get<std::int16_t>(m.child(2), widget::kPointSize), 41);
+  for (int i = 0; i < 60; ++i) ASSERT_TRUE(frame(m, 100, 0, changed));
+  EXPECT_EQ(get<std::int16_t>(m.child(2), widget::kPointSize), 21);
+}
+
 TEST_F(Ring, LimitSignSlidesOutNearTheLimit) {
   Minimap m;
   run(m, 60, 39, 45);

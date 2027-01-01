@@ -17,6 +17,8 @@ inline constexpr float kFullMph = 120;  // the ring is full
 // from the ring's centre.
 inline constexpr int kNumberPoints = 40;
 inline constexpr int kWideNumberPoints = 32;  // three digits
+inline constexpr int kMinNumberPoints = 8;
+inline constexpr int kMaxNumberPoints = 100;
 inline constexpr int kUnitPoints = 20;
 inline constexpr float kNumberRise = 7;
 inline constexpr float kUnitDrop = 22;

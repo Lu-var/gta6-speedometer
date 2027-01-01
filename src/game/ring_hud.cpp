@@ -147,7 +147,7 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
   //          s->shownSpeed > 99 ? kWideNumberOverride : kNumberOverride);
 
   setLabel(s->number, std::to_string(s->shownSpeed),
-           s->shownSpeed > 99 ? gauge::kWideNumberPoints : gauge::kNumberPoints);
+           s->shownSpeed > 99 ? settings.wideNumberPoints : settings.numberPoints);
   setLabel(s->unit, unitText(s->units), gauge::kUnitPoints);
   const Margins& margins = settings.margins;
 
@@ -271,6 +271,7 @@ void RingHud::place(std::uintptr_t w, float right, float bottom) {
 }
 
 void RingHud::setLabel(Label& l, const std::string& text, int points) {
+  points = std::clamp(points, gauge::kMinNumberPoints, gauge::kMaxNumberPoints);
   if (l.text != text) {
     fns_.setText(ptr(l.widget), text.c_str());
     l.text = text;
