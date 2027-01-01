@@ -3,6 +3,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -29,8 +30,8 @@ struct Key {
 };
 
 constexpr Key kKeys[]{{0x26, 1u << 0}, {0x28, 1u << 1}, {0x25, 1u << 2}, {0x27, 1u << 3},
-                      {0x20, 1u << 4}, {0x0D, 1u << 4}, {0x01, 1u << 4}, {0x1B, 1u << 5},
-                      {0x08, 1u << 5}, {0xA2, 1u << 5}, {0xA3, 1u << 5}, {0x02, 1u << 5}};
+                      {0x20, 1u << 4}, {0x0D, 1u << 4}, {0x1B, 1u << 5}, {0x08, 1u << 5},
+                      {0xA2, 1u << 5}, {0xA3, 1u << 5}};
 
 }  // namespace
 
@@ -79,6 +80,14 @@ std::uint32_t hostPhoneButtonsDown() {
   if (host->input.is_key_down) {
     for (const Key& key : kKeys)
       if (host->input.is_key_down(key.vk)) down |= key.button;
+  }
+  // The mouse is not among the keys.
+  constexpr std::size_t kHasMouse =
+      offsetof(pengvin_host_api_t, input_more) + sizeof(pengvin_input_more_api_t);
+  if (host->size >= kHasMouse && host->input_more.mouse_buttons) {
+    const std::uint32_t mouse = host->input_more.mouse_buttons(host->input_more.ctx);
+    if (mouse & PENGVIN_MOUSE_LEFT) down |= 1u << 4;
+    if (mouse & PENGVIN_MOUSE_RIGHT) down |= 1u << 5;
   }
   if (host->input.pad_state) {
     constexpr std::uint32_t kPadButtons[]{PENGVIN_PAD_DPAD_UP, PENGVIN_PAD_DPAD_DOWN,
