@@ -26,10 +26,13 @@ TEST(LimitSign, PostedSpeedsComeFromTheRoadsMetresPerSecond) {
   EXPECT_FALSE(postedLimitFromMps(std::numeric_limits<float>::quiet_NaN(), Units::mph));
 }
 
-TEST(LimitSign, KmhLimitsAreTheMphSignsConverted) {
+TEST(LimitSign, KmhLimitsComeDirectlyFromTheRoadsMetresPerSecond) {
   EXPECT_EQ(postedLimitFromMps(31.29f, Units::kmh), 113);  // 70 mph
   EXPECT_EQ(postedLimitFromMps(15.65f, Units::kmh), 56);   // 35 mph
-  EXPECT_EQ(postedLimitFromMps(11.0f, Units::kmh), 40);    // 25 mph, not 11 m/s
+  EXPECT_EQ(postedLimitFromMps(11.0f, Units::kmh), 40);
+  // Not via a rounded mph sign: 30 m/s is 108 km/h, not the 65 mph sign's 105.
+  EXPECT_EQ(postedLimitFromMps(30.0f, Units::kmh), 108);
+  EXPECT_EQ(postedLimitFromMps(25.0f, Units::kmh), 90);
   EXPECT_FALSE(postedLimitFromMps(0, Units::kmh));
 }
 

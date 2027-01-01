@@ -1,5 +1,7 @@
 #include "game/hookset.h"
 
+#ifdef _WIN32
+
 #include <MinHook.h>
 
 #include <algorithm>
@@ -99,9 +101,94 @@ std::size_t HookSet::installApis(std::span<const ApiHookSpec> specs, std::span<b
 bool HookSet::removeAll() {
   if (!initialised_) return true;
   bool ok = true;
-  for (void* t : targets_) ok = mhOk(MH_RemoveHook(t), "MH_RemoveHook") && ok;  // disables it too
+  for (void* t : targets_) ok = mhOk(MH_RemoveHook(t), "MH_RemoveHook") && ok;
   targets_.clear();
   if (ownsMinHook_) ok = mhOk(MH_Uninitialize(), "MH_Uninitialize") && ok;
   initialised_ = false;
   return ok;
 }
+
+#else
+
+#include <algorithm>
+#include <cstddef>
+#include <string>
+
+#include "linux/host.h"
+#include "plugin/log.h"
+
+namespace {
+
+const char* hookStatus(std::uint32_t status) {
+  switch (status) {
+    case PENGVIN_HOOK_BYTES_DIFFER: return "expected bytes differ";
+    case PENGVIN_HOOK_UNSUPPORTED: return "prologue is not relocatable";
+    case PENGVIN_HOOK_NO_MEMORY: return "no nearby trampoline memory";
+    case PENGVIN_HOOK_BUSY: return "could not patch title code";
+    case PENGVIN_HOOK_TAKEN: return "another hook owns the function";
+    case PENGVIN_HOOK_NOT_FOUND: return "hook handle not found";
+    case PENGVIN_HOOK_INVALID: return "invalid hook request";
+    default: return "unknown hook error";
+  }
+}
+
+}  // namespace
+
+bool HookSet::install(std::uintptr_t base, std::size_t imageSize,
+                      std::span<const HookSpec> specs) {
+  const HostUse host;
+  if (!host || initialised_ || specs.empty() ||
+      host->size < offsetof(pengvin_host_api_t, detours) + sizeof(host->detours) ||
+      !host->detours.install || !host->detours.remove) {
+    logLine("hook refused: PengVIn chained-detour API is unavailable");
+    return false;
+  }
+  initialised_ = true;
+  for (const HookSpec& spec : specs) {
+    if (!spec.detour || spec.rva >= imageSize || imageSize - spec.rva < 5) {
+      logLine("hook refused at rva " + std::to_string(spec.rva) + ": invalid target");
+      removeAll();
+      return false;
+    }
+    pengvin_detour_desc_t desc{};
+    desc.size = sizeof(desc);
+    desc.target = base + spec.rva;
+    // The caller verifies the game's signature first. Let PengVIn decode a complete, relocatable
+    // instruction sequence instead of treating the 16-byte version signature as a prologue.
+    desc.expected = nullptr;
+    desc.expected_len = 0;
+    desc.detour = reinterpret_cast<std::uintptr_t>(spec.detour);
+    desc.out_original = reinterpret_cast<std::uintptr_t*>(spec.original);
+    std::uint64_t handle = 0;
+    const std::uint32_t status = host->detours.install(host->detours.ctx, &desc, &handle);
+    if (status != PENGVIN_HOOK_OK) {
+      logLine("hook refused at rva " + std::to_string(spec.rva) + ": " + hookStatus(status));
+      removeAll();
+      return false;
+    }
+    handles_.push_back(handle);
+  }
+  return true;
+}
+
+std::size_t HookSet::installApis(std::span<const ApiHookSpec>, std::span<bool> ok) {
+  std::fill(ok.begin(), ok.end(), false);
+  return 0;
+}
+
+bool HookSet::removeAll() {
+  if (handles_.empty()) {
+    initialised_ = false;
+    return true;
+  }
+  const HostUse host;
+  if (!host || !host->detours.remove) return false;
+  bool ok = true;
+  for (auto it = handles_.rbegin(); it != handles_.rend(); ++it)
+    ok = host->detours.remove(host->detours.ctx, *it) == PENGVIN_HOOK_OK && ok;
+  handles_.clear();
+  initialised_ = false;
+  return ok;
+}
+
+#endif

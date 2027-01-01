@@ -140,15 +140,18 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
     s->textMs = nowMs;
   }
   setLabel(s->number, std::to_string(s->shownSpeed),
-           s->shownSpeed > 99 ? gauge::kWideNumberPoints : gauge::kNumberPoints);
+           s->shownSpeed > 99 ? settings.wideNumberPoints : settings.numberPoints);
   setLabel(s->unit, unitText(s->units), gauge::kUnitPoints);
   const Margins& margins = settings.margins;
 
   const float right = margins.right < 0 ? kDefaultMargin : static_cast<float>(margins.right);
   const float bottom = margins.bottom < 0 ? kDefaultMargin : static_cast<float>(margins.bottom);
   place(s->ring, right, bottom);
-  centre(s->number, right + gauge::kRadius, bottom + gauge::kRadius + gauge::kNumberRise);
-  centre(s->unit, right + gauge::kRadius, bottom + gauge::kRadius - gauge::kUnitDrop);
+
+  // The texts sit 2 UI units right of the ring's centre.
+  constexpr float kTextNudge = 2.0f;
+  centre(s->number, right + gauge::kRadius - kTextNudge, bottom + gauge::kRadius + gauge::kNumberRise);
+  centre(s->unit, right + gauge::kRadius - kTextNudge, bottom + gauge::kRadius - gauge::kUnitDrop);
 
   if (first) {
     s->lastMs = nowMs;
@@ -258,9 +261,12 @@ void RingHud::place(std::uintptr_t w, float right, float bottom) {
 }
 
 void RingHud::setLabel(Label& l, const std::string& text, int points) {
+  points = std::clamp(points, gauge::kMinNumberPoints, gauge::kMaxNumberPoints);
   if (l.text != text) {
     fns_.setText(ptr(l.widget), text.c_str());
     l.text = text;
+    fns_.markDirty(ptr(l.widget), widget::kDirtyText);
+    fns_.invalidateLayout(ptr(l.widget));
   }
   if (points == l.points) return;
   l.points = static_cast<std::int16_t>(points);
@@ -271,8 +277,17 @@ void RingHud::setLabel(Label& l, const std::string& text, int points) {
 
 // `right`, `bottom`: where the middle of the text goes, from the frame's edges.
 void RingHud::centre(const Label& l, float right, float bottom) {
-  const auto size = sizeOf(l.widget);
-  place(l.widget, right - size[0] / 2, bottom - size[1] / 2);
+  const auto frame = sizeOf(parentOf(l.widget));
+  // Centred between the margins, so this puts the middle `right` from the frame's right edge.
+  const std::array<float, 4> want{frame[0] - 2 * right, frame[1] - 2 * bottom, 0, 0};
+  constexpr std::array<std::uint32_t, 2> kAlign{1, 1};  // centre, centre
+  std::array<float, 4> now{};
+  std::array<std::uint32_t, 2> align{};
+  if (!readAt(l.widget + widget::kMargins, now) || !readAt(l.widget + widget::kHAlign, align)) return;
+  if (now == want && align == kAlign) return;
+  writeAt(l.widget + widget::kMargins, want);
+  writeAt(l.widget + widget::kHAlign, kAlign);
+  fns_.invalidateLayout(ptr(l.widget));
 }
 
 void RingHud::show(Slot& s, bool visible) {

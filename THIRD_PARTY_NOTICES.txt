@@ -255,3 +255,8 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+== PengVIn mod API header (vendored at third_party/pengvin-mod/pengvin_mod.h) ==
+
+The header is distributed under the MIT License. Its full license text is in
+third_party/pengvin-mod/LICENSE and is included in Linux packages as PENGVIN-SDK-LICENSE.txt.

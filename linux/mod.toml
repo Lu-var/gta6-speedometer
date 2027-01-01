@@ -1,0 +1,6 @@
+name = "Speedometer"
+version = "0.6.0"
+author = "UriFuentes, ParsaBan"
+description = "Speed ring, road-limit sign, and phone settings app."
+library = "libspeedometer.so"
+abi = "1.6"

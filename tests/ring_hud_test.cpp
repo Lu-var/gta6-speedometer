@@ -39,6 +39,7 @@ RingFns fakeFns() {
             EXPECT_LT(n, get<std::uint32_t>(u(panel), widget::kChildCapacity));
             put(get<std::uintptr_t>(u(panel), widget::kChildren), n * 8, u(child));
             put(u(panel), widget::kChildCount, n + 1);
+            put(u(child), widget::kParent, u(panel));
             return 1;
           },
           [](void*, std::uint32_t f) { if (f == widget::kDirtyShape && g.canPaint) ++g.paints; },
@@ -66,10 +67,18 @@ struct Minimap {
     put(at(frame), widget::kChildCapacity, 1u);
     put(at(frame), widget::kChildren, u(children.data()));
     put(at(frame), widget::kShown, std::uint8_t{1});
+    put(at(frame), widget::kSize, std::array{400.0f, 300.0f});
   }
   std::uintptr_t child(int i) const { return get<std::uintptr_t>(get<std::uintptr_t>(at(frame), widget::kChildren), i * 8); }
   std::uint32_t count() const { return get<std::uint32_t>(at(frame), widget::kChildCount); }
 };
+
+// Where the middle of a widget centred between its margins is, from the frame's right and bottom edges.
+std::array<float, 2> middle(const Minimap& m, std::uintptr_t w) {
+  const auto frame = get<std::array<float, 2>>(at(m.frame), widget::kSize);
+  const auto margins = get<std::array<float, 4>>(w, widget::kMargins);  // left, top, right, bottom
+  return {(frame[0] - margins[0] + margins[2]) / 2, (frame[1] - margins[1] + margins[3]) / 2};
+}
 
 class Ring : public ::testing::Test {
  protected:
@@ -107,15 +116,18 @@ TEST_F(Ring, AddsItsWidgetsOnceAndCentresTheText) {
   EXPECT_NEAR(g.look.mph, 57, 0.01);
   for (auto w : {ring, number, unit}) {
     EXPECT_EQ(get<std::uint8_t>(w, widget::kVisible), 1);
-    EXPECT_EQ(get<std::uint32_t>(w, widget::kHAlign), kAlignRight);
-    EXPECT_EQ(get<std::uint32_t>(w, widget::kVAlign), 2u);
+    const std::uint32_t align = w == ring ? kAlignRight : 1u;  // the texts are centred
+    EXPECT_EQ(get<std::uint32_t>(w, widget::kHAlign), align);
+    EXPECT_EQ(get<std::uint32_t>(w, widget::kVAlign), align);
   }
   // Ring centre 144.5 from the frame's edges, in both directions.
   EXPECT_EQ(get<float>(ring, widget::kMargins + 8) + gauge::kRadius, 144.5f);
   EXPECT_EQ(get<float>(ring, widget::kMargins + 12) + gauge::kRadius, 144.5f);
-  const auto s = get<std::array<float, 2>>(number, widget::kSize);
-  EXPECT_NEAR(get<float>(number, widget::kMargins + 8) + s[0] / 2, 144.5, 0.01);
-  EXPECT_NEAR(get<float>(number, widget::kMargins + 12) + s[1] / 2, 144.5 + gauge::kNumberRise, 0.01);
+  // The texts sit 2 units right of it.
+  EXPECT_NEAR(middle(m, number)[0], 142.5, 0.01);
+  EXPECT_NEAR(middle(m, number)[1], 144.5 + gauge::kNumberRise, 0.01);
+  EXPECT_NEAR(middle(m, unit)[0], 142.5, 0.01);
+  EXPECT_NEAR(middle(m, unit)[1], 144.5 - gauge::kUnitDrop, 0.01);
   EXPECT_EQ(get<std::int16_t>(number, widget::kPointSize), gauge::kNumberPoints);
   EXPECT_EQ(get<std::int16_t>(unit, widget::kPointSize), gauge::kUnitPoints);
   // The game's own widgets are untouched.
@@ -163,6 +175,18 @@ TEST_F(Ring, ThreeDigitsShrink) {
   EXPECT_LT(get<std::int16_t>(m.child(2), widget::kPointSize), big);
 }
 
+TEST_F(Ring, NumberSizesAreConfigurableForTwoAndThreeDigits) {
+  Minimap m;
+  const Settings sizes{.numberPoints = 48, .wideNumberPoints = 26};
+  for (int i = 0; i < 60; ++i) ASSERT_TRUE(frame(m, 55, 0, sizes));
+  EXPECT_EQ(get<std::int16_t>(m.child(2), widget::kPointSize), 48);
+  const Settings changed{.numberPoints = 41, .wideNumberPoints = 21};
+  ASSERT_TRUE(frame(m, 55, 0, changed));  // resize even though the displayed speed did not change
+  EXPECT_EQ(get<std::int16_t>(m.child(2), widget::kPointSize), 41);
+  for (int i = 0; i < 60; ++i) ASSERT_TRUE(frame(m, 100, 0, changed));
+  EXPECT_EQ(get<std::int16_t>(m.child(2), widget::kPointSize), 21);
+}
+
 TEST_F(Ring, LimitSignSlidesOutNearTheLimit) {
   Minimap m;
   run(m, 60, 39, 45);
@@ -198,10 +222,11 @@ TEST_F(Ring, TurnsPinkOverTheLimitWithAndWithoutTheSign) {
 TEST_F(Ring, MarginsFromTheIniMoveEverything) {
   Minimap m;
   run(m, 60, 57);
-  const float number = get<float>(m.child(2), widget::kMargins + 8);
+  const auto number = middle(m, m.child(2));
   frame(m, 57.0f, 0, {.margins = {193, -1}});
   EXPECT_EQ(get<float>(m.child(1), widget::kMargins + 8), 193);
-  EXPECT_NEAR(get<float>(m.child(2), widget::kMargins + 8) - number, 99.5, 0.01);
+  EXPECT_NEAR(middle(m, m.child(2))[0] - number[0], 99.5, 0.01);
+  EXPECT_NEAR(middle(m, m.child(2))[1], number[1], 0.01);
   EXPECT_EQ(get<float>(m.child(1), widget::kMargins + 12), 93.5f);
 }
 

@@ -1,6 +1,10 @@
 #include "phone/phone.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "linux/host.h"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -12,6 +16,7 @@
 #include <thread>
 #include <utility>
 
+#include "game/abi.h"
 #include "game/drawn_shape.h"
 #include "game/hookset.h"
 #include "game/safe_mem.h"
@@ -25,16 +30,18 @@ namespace {
 
 constexpr std::uint32_t kApp = 0x53504D41;  // our app id; no app of the game has it
 
-using NativeFn = void (*)(phone::NativeCall*);
-using NewObjectFn = void (*)(std::uintptr_t* out, std::uint64_t type);
-using CollectFn = void (*)(void* heap, int, char);
-using ReportFocusFn = void (*)(void* behaviour, std::uint32_t event, char always);
-using SendEventFn = std::uint64_t (*)(void* queue, std::uint32_t channel, phone::UiEvent* event);
-using UiUpdateFn = void (*)(void* manager);
+using NativeFn = void (GAME_ABI *)(phone::NativeCall*);
+using NewObjectFn = void (GAME_ABI *)(std::uintptr_t* out, std::uint64_t type);
+using CollectFn = void (GAME_ABI *)(void* heap, int, char);
+using ReportFocusFn = void (GAME_ABI *)(void* behaviour, std::uint32_t event, char always);
+using SendEventFn = std::uint64_t (GAME_ABI *)(void* queue, std::uint32_t channel, phone::UiEvent* event);
+using UiUpdateFn = void (GAME_ABI *)(void* manager);
 
 std::uintptr_t gBase = 0;
 PhoneHost gHost{};
 HookSet gHooks;
+std::mutex gHookMutex;
+std::atomic<bool> gStopping{false};
 NativeFn gFieldChanged = nullptr;
 NativeFn gAppended = nullptr;
 NativeFn gPeekEvent = nullptr;
@@ -51,6 +58,14 @@ std::atomic<bool> gHold{false};
 std::atomic<bool> gFilled{false};
 std::atomic<int> gTileIndex{-1};
 
+std::uint64_t nowMs() {
+#ifdef _WIN32
+  return GetTickCount64();
+#else
+  return hostNowMs();
+#endif
+}
+
 void say(const char* format, auto... args) {
   char b[256];
   std::snprintf(b, sizeof b, format, args...);
@@ -59,14 +74,35 @@ void say(const char* format, auto... args) {
 
 // ---- The script's side: the tile, and the home screen's buttons ----
 
+#ifndef _WIN32
+struct NewObjectCall {
+  std::uintptr_t fn;
+  std::uintptr_t* out;
+  std::uint64_t type;
+};
+
+void callNewObject(std::uintptr_t arg) {
+  const auto& call = *reinterpret_cast<const NewObjectCall*>(arg);
+  reinterpret_cast<NewObjectFn>(call.fn)(call.out, call.type);
+}
+#endif
+
 std::uintptr_t newObject(std::uint64_t type) {
   std::uintptr_t out = 0;
+#ifdef _WIN32
   __try {
     reinterpret_cast<NewObjectFn>(gBase + phone_rva::kNewObject.rva)(&out, type);
   } __except (EXCEPTION_EXECUTE_HANDLER) {
     gHeapFault = true;  // whatever it left half done, we stay away from now on
     return 0;
   }
+#else
+  const NewObjectCall call{gBase + phone_rva::kNewObject.rva, &out, type};
+  if (!runGuarded(&callNewObject, reinterpret_cast<std::uintptr_t>(&call))) {
+    gHeapFault = true;
+    return 0;
+  }
+#endif
   return out;
 }
 
@@ -147,7 +183,7 @@ std::uint64_t firstArg(const phone::NativeCall* call) {
   return arg;
 }
 
-void onAppended(phone::NativeCall* call) {
+GAME_ABI void onAppended(phone::NativeCall* call) {
   const std::uint64_t field = firstArg(call);
   const std::uint64_t before = gCollections;
   gAppended(call);
@@ -163,7 +199,7 @@ void onAppended(phone::NativeCall* call) {
   tryToAdd(field, gAppended);
 }
 
-void onFieldChanged(phone::NativeCall* call) {
+GAME_ABI void onFieldChanged(phone::NativeCall* call) {
   const std::uint64_t field = firstArg(call);
   const std::uint64_t before = gCollections;
   gFieldChanged(call);
@@ -175,7 +211,7 @@ void onFieldChanged(phone::NativeCall* call) {
   if (const auto found = findAppListField(gScript.heap, field, kApp)) tryToAdd(*found, gFieldChanged);
 }
 
-void onPeekEvent(phone::NativeCall* call) {
+GAME_ABI void onPeekEvent(phone::NativeCall* call) {
   const auto channel = static_cast<std::uint32_t>(firstArg(call));
   gPeekEvent(call);
   if (channel != phone::kChannel) return;
@@ -183,7 +219,7 @@ void onPeekEvent(phone::NativeCall* call) {
   if (lock) followHold();
 }
 
-void onCollect(void* heap, int a, char b) {
+GAME_ABI void onCollect(void* heap, int a, char b) {
   gCollections.fetch_add(1);
   gCollect(heap, a, b);
 }
@@ -208,7 +244,7 @@ struct UiSide {
 };
 std::optional<UiSide> gUi;
 
-void onReportFocus(void* behaviour, std::uint32_t event, char always) {
+GAME_ABI void onReportFocus(void* behaviour, std::uint32_t event, char always) {
   gReportFocus(behaviour, event, always);
   const auto b = reinterpret_cast<std::uintptr_t>(behaviour);
   std::uint32_t channel = 0, item = 0;
@@ -223,7 +259,7 @@ void onReportFocus(void* behaviour, std::uint32_t event, char always) {
   gNotes.moved = true;
 }
 
-std::uint64_t onSendEvent(void* queue, std::uint32_t channel, phone::UiEvent* event) {
+GAME_ABI std::uint64_t onSendEvent(void* queue, std::uint32_t channel, phone::UiEvent* event) {
   phone::UiEvent e{};
   if (channel == phone::kChannel) readAt(reinterpret_cast<std::uintptr_t>(event), e);
   const std::uint64_t result = gSendEvent(queue, channel, event);
@@ -268,7 +304,7 @@ void runApp(UiSide& ui, std::uint64_t now) {
                   .signOut = 1 - rest * rest * rest});
 }
 
-void onUiUpdate(void* manager) {
+GAME_ABI void onUiUpdate(void* manager) {
   gUiUpdate(manager);
   static std::atomic<bool> busy{false};
   if (busy.exchange(true)) return;
@@ -282,7 +318,7 @@ void onUiUpdate(void* manager) {
     ours = gNotes.focused == kApp;
     tile = gNotes.tile;
   }
-  const std::uint64_t now = GetTickCount64();
+  const std::uint64_t now = nowMs();
   if (gFilled.exchange(false)) {
     ui.screen.close();
     ui.screen.setTileIndex(gTileIndex);
@@ -313,25 +349,28 @@ F gameFn(const rva::Fn& f) {
 
 // VISE patches the same two natives and checks the bytes of others around them, so it goes first.
 void waitForVise() {
+#ifdef _WIN32
   if (!GetModuleHandleW(L"vise_core.dll")) return;
   const auto patched = [](const rva::Fn& f) {
     std::uint8_t first = 0;
     return readAt(gBase + f.rva, first) && first == 0xE9;
   };
-  const std::uint64_t until = GetTickCount64() + 60000;
+  const std::uint64_t until = nowMs() + 60000;
   while (!(patched(phone_rva::kFieldChanged) && patched(phone_rva::kPeekEvent)) &&
-         GetTickCount64() < until)
+         nowMs() < until && !gStopping.load())
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
-  // It installs a few more phone hooks right after these.
-  std::this_thread::sleep_for(std::chrono::seconds(3));
+  if (!gStopping.load()) std::this_thread::sleep_for(std::chrono::seconds(3));
+#endif
 }
 
 }  // namespace
 
 bool phoneStart(const ImageInfo& image, const PhoneHost& host) {
+  if (gStopping.load()) return false;
   gBase = image.base;
   gHost = host;
   waitForVise();
+  if (gStopping.load()) return false;
   for (const rva::Fn& f : phone_rva::kAll) {
     rva::Bytes16 live{};
     if (!readAt(gBase + f.rva, live) ||
@@ -346,15 +385,15 @@ bool phoneStart(const ImageInfo& image, const PhoneHost& host) {
     return false;
   }
   gUi.emplace(UiSide{
-      PhoneScreen(ScreenFns{gameFn<void* (*)()>(rva::kNewShape),
-                            gameFn<std::uint8_t (*)(void*, void*, std::uint32_t)>(rva::kInsertChild),
-                            gameFn<void (*)(void*, std::uint32_t)>(rva::kMarkDirty),
-                            gameFn<void (*)(void*, std::uint8_t)>(rva::kSetVisible),
-                            gameFn<void (*)(void*, const char*)>(rva::kSetText),
-                            gameFn<void (*)(void*)>(rva::kInvalidateLayout),
-                            gameFn<void* (*)(void*, std::uint32_t)>(rva::kHeapEnter),
-                            gameFn<void (*)(std::uintptr_t)>(rva::kHeapLeave),
-                            gameFn<void* (*)(std::uint64_t, std::uint64_t)>(rva::kHeapAlloc),
+      PhoneScreen(ScreenFns{gameFn<void* (GAME_ABI *)()>(rva::kNewShape),
+                            gameFn<std::uint8_t (GAME_ABI *)(void*, void*, std::uint32_t)>(rva::kInsertChild),
+                            gameFn<void (GAME_ABI *)(void*, std::uint32_t)>(rva::kMarkDirty),
+                            gameFn<void (GAME_ABI *)(void*, std::uint8_t)>(rva::kSetVisible),
+                            gameFn<void (GAME_ABI *)(void*, const char*)>(rva::kSetText),
+                            gameFn<void (GAME_ABI *)(void*)>(rva::kInvalidateLayout),
+                            gameFn<void* (GAME_ABI *)(void*, std::uint32_t)>(rva::kHeapEnter),
+                            gameFn<void (GAME_ABI *)(std::uintptr_t)>(rva::kHeapLeave),
+                            gameFn<void* (GAME_ABI *)(std::uint64_t, std::uint64_t)>(rva::kHeapAlloc),
                             &drawnShapeAdopt, &drawnShapeSet, &drawnShapeAlive},
                   [](const std::string& s) { logLine(s); }),
       PhoneApp{}, PhoneKeys{}});
@@ -381,10 +420,20 @@ bool phoneStart(const ImageInfo& image, const PhoneHost& host) {
                          hook(phone_rva::kReportFocus, &onReportFocus, &gReportFocus),
                          hook(phone_rva::kSendEvent, &onSendEvent, &gSendEvent),
                          hook(phone_rva::kUiUpdate, &onUiUpdate, &gUiUpdate)};
-  if (!gHooks.install(gBase, image.size, specs)) {
-    logLine("hooks not installed: no phone app");
-    return false;
+  {
+    const std::lock_guard lock(gHookMutex);
+    if (gStopping.load()) return false;
+    if (!gHooks.install(gBase, image.size, specs)) {
+      logLine("hooks not installed: no phone app");
+      return false;
+    }
   }
   logLine("phone app ready");
   return true;
+}
+
+void phoneStop() {
+  gStopping.store(true);
+  const std::lock_guard lock(gHookMutex);
+  if (!gHooks.removeAll()) logLine("phone hooks could not be removed cleanly");
 }

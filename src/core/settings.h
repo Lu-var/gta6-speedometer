@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 
+#include "core/gauge.h"
 #include "core/layout.h"
 #include "core/speed.h"
 
@@ -14,6 +15,8 @@ struct Settings {
   LimitShow limitShow = LimitShow::dynamic;  // the pink bar does not depend on it
   bool simple = false;         // only "57 mph" as text, no ring
   std::uint32_t updateMs = 0;  // how long a speed stays on screen; 0 = every frame
+  int numberPoints = gauge::kNumberPoints;
+  int wideNumberPoints = gauge::kWideNumberPoints;
 
   bool operator==(const Settings&) const = default;
 };

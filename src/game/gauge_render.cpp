@@ -82,7 +82,7 @@ bool paint(void* node, const Drawing& drawing) {
   return true;
 }
 
-void renderGauge(void* widget, void* node) {
+GAME_ABI void renderGauge(void* widget, void* node) {
   if (!renderBase(widget, node)) return;
   gauge::Look look;
   {
@@ -98,14 +98,14 @@ struct Drawn {
   std::uint64_t id = 0;
   std::shared_ptr<const Drawing> drawing;
 };
-using DestroyFn = void* (*)(void* widget, unsigned flags);
+using DestroyFn = void* (GAME_ABI *)(void* widget, unsigned flags);
 Vtable gDrawnVtable{};
 DestroyFn gDestroyShape = nullptr;
 std::mutex gDrawnMutex;
 std::unordered_map<std::uintptr_t, Drawn> gDrawn;
 std::uint64_t gLastId = 0;
 
-void renderDrawn(void* widget, void* node) {
+GAME_ABI void renderDrawn(void* widget, void* node) {
   if (!renderBase(widget, node)) return;
   std::shared_ptr<const Drawing> drawing;
   {
@@ -116,7 +116,7 @@ void renderDrawn(void* widget, void* node) {
   if (drawing) paint(node, *drawing);
 }
 
-void* destroyDrawn(void* widget, unsigned flags) {
+GAME_ABI void* destroyDrawn(void* widget, unsigned flags) {
   {
     std::lock_guard lock(gDrawnMutex);
     gDrawn.erase(reinterpret_cast<std::uintptr_t>(widget));
@@ -185,7 +185,7 @@ void* makeGamePath(const Drawing& d) {
   if (d.bytes.empty() || !readAt(gFns.shapeAllocator, allocator) || !readAt(allocator, vtable) ||
       !readAt(vtable + 0x50, alloc))
     return nullptr;
-  auto* p = static_cast<GamePath*>(reinterpret_cast<void* (*)(std::uintptr_t, std::uint64_t, void*)>(
+  auto* p = static_cast<GamePath*>(reinterpret_cast<void* (GAME_ABI *)(std::uintptr_t, std::uint64_t, void*)>(
       alloc)(allocator, sizeof(GamePath), nullptr));
   if (!p) return nullptr;
   *p = GamePath{};

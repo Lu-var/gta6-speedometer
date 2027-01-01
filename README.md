@@ -26,6 +26,8 @@ out all the time or turn it off.
 
 ## Install
 
+### Windows
+
 1. Close the game.
 2. Download one of the five zips from the [latest release](../../releases/latest) and open it.
 3. Copy the `.asi` file into your runner's `mods` folder:
@@ -41,7 +43,18 @@ out all the time or turn it off.
 Use only one version at a time. When you change to another version, delete the old `.asi` file first. If two are
 installed, only one of them works.
 
-**To remove it,** delete the `.asi` file. Your saves are never touched.
+**To remove a Windows version,** delete the `.asi` file. Your saves are never touched.
+
+### Linux with PengVIn
+
+PengVIn uses a separate native package instead of the Windows `.asi` files. Build it with
+`tools/build-linux.sh`, then copy the generated `build-linux/speedometer/` folder into the mods directory configured
+in PengVIn. Enable **Speedometer** in the launcher. On Linux, settings are available in PengVIn's Mods menu and
+through the in-game phone app.
+
+Linux support requires PengVIn mod ABI 1.6 or newer. It currently uses the phone-app edition with mph/km/h switching,
+the road-limit sign, and PengVIn settings. The native Linux package is tested against GTA VI build 1.0.2.1.
+To remove it, disable Speedometer in PengVIn and delete its `speedometer/` folder from the configured mods directory.
 
 ## Does it work with my runner?
 
@@ -54,9 +67,9 @@ nothing.
 | Vodka Continued 1.1.4 | Made to work, both Native and Legacy. Checked against its source code, not tested in game yet. |
 | Larp More Better 0.9.1 | Made to work from 0.3.2. Checked against its source code, not tested in game yet. |
 | VODKA (the original) | Should work the same way as Vodka Continued's Legacy mode. Not tested in game. |
-| PengVIn | Does not work. PengVIn runs on Linux and this is a Windows mod. |
+| PengVIn | Works. Linux native-mod port included and tested in game (speedometer, limit sign and phone settings). Requires the PengVIn mod ABI 1.6 or newer. |
 
-If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It says why.
+If nothing shows up, check `Speedometer\Speedometer.log` (Windows) or `mods/.pengvin/logs/speedometer.log` (PengVIn). It says why.
 
 ## Good to know
 
@@ -68,18 +81,20 @@ If nothing shows up, open `Speedometer\Speedometer.log` in the `mods` folder. It
 
 ### On the in-game phone
 
-Only in `SpeedometerPhone`. Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, when the speed
-limit sign shows, the simplified speedometer and how often the speed updates. Changes work at once and are saved.
+Available in `SpeedometerPhone` on Windows and in the Linux PengVIn package. Open your phone and go to the last app,
+**Speedometer**, after Settings. You can change the units, when the speed limit sign shows, the simplified
+speedometer and how often the speed updates. Changes work at once and are saved.
 
 Use the arrows or the d-pad to move, Space, Enter, left click or A to choose, and Backspace, Esc, right click or B to
 go back. The battery warning is only for show: the mod does not touch your phone's battery.
 
 If the app cannot be added, the speedometer still works and the log says why.
 
-### In a file (every version)
+### In a file (every Windows version)
 
 The first run creates `Speedometer\Speedometer.ini` in the `mods` folder. Saving the file changes the
-speedometer while you play.
+speedometer while you play. The Linux PengVIn build exposes the two number-size settings in its host
+configuration panel instead.
 
 | Setting | Values | What it does |
 | --- | --- | --- |
@@ -88,6 +103,8 @@ speedometer while you play.
 | `Simple` | `0` (normal), `1` | `1` shows only the speed as text, like "57 mph", without the ring and the sign. |
 | `UpdateRate` | `instant` (normal), `1s`, `2s` | How often the speed changes. |
 | `MarginRight`, `MarginBottom` | `-1` (normal), `0` to `4000` | Distance from the minimap's edge in the game's UI units. |
+| `NumberPoints` | `40` (normal), `8` to `100` | Font size for one- and two-digit speeds, in UI points. |
+| `WideNumberPoints` | `32` (normal), `8` to `100` | Font size for three-digit speeds, in UI points. |
 
 If you already have the file from an older version, the new settings are added to it and yours are kept.
 
@@ -106,11 +123,21 @@ it expects.
 
 ## Build it yourself
 
+### Windows
+
 You need the Visual Studio 2022 Build Tools (C++) and CMake 3.28 or newer.
 
     powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Config Release
 
 The five `.asi` files end up in `build\Release`. `tools\package.ps1` packs them into zips in `dist`.
+
+### Linux (PengVIn)
+
+You need GCC 13 or newer. The PengVIn mod API header is vendored under `third_party/pengvin-mod/`.
+
+    sh tools/build-linux.sh
+
+The package is written to `build-linux/speedometer/`.
 
 ## Credits
 
