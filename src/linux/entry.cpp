@@ -207,7 +207,7 @@ extern "C" __attribute__((visibility("default"))) bool pengvin_mod_entry(
     return false;
   }
   hostOpen(host);
-  logLine("Speedometer 0.6.0 loaded: original phone-app edition");
+  logLine("Speedometer 0.6.1 loaded: original phone-app edition");
   registerSettings(host->config);
   const ImageInfo image{host->title_base,
                         host->title_image_size ? host->title_image_size : kTitleSizeOfImage};

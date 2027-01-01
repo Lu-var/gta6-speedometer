@@ -114,7 +114,7 @@ The first time you drive, the mod adds three widgets of the game's own kinds to 
 a shape that the mod paints, and two texts that copy the font of the minimap's altimeter text. After
 that it only shows, hides and updates them. The game's own widgets are not changed.
 
-The speed limit is the one the game stores for the road you are on, rounded to 5 mph. Junctions have
+The speed limit is the one the game stores for the road you are on. In mph it is rounded to the nearest 5. Junctions have
 no limit of their own, so the last one is kept for 3 seconds.
 
 If the ring cannot be added or never appears, the mod writes "57 mph" into the idle altimeter text
