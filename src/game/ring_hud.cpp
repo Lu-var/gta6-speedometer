@@ -139,6 +139,13 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
     s->shownSpeed = speed;
     s->textMs = nowMs;
   }
+  // DEBUG OVERRIDE
+  // constexpr int kWideNumberOverride = 38;
+  // constexpr int kNumberOverride = 38;
+  
+  // setLabel(s->number, std::to_string(s->shownSpeed),
+  //          s->shownSpeed > 99 ? kWideNumberOverride : kNumberOverride);
+
   setLabel(s->number, std::to_string(s->shownSpeed),
            s->shownSpeed > 99 ? gauge::kWideNumberPoints : gauge::kNumberPoints);
   setLabel(s->unit, unitText(s->units), gauge::kUnitPoints);
@@ -147,8 +154,14 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
   const float right = margins.right < 0 ? kDefaultMargin : static_cast<float>(margins.right);
   const float bottom = margins.bottom < 0 ? kDefaultMargin : static_cast<float>(margins.bottom);
   place(s->ring, right, bottom);
-  centre(s->number, right + gauge::kRadius, bottom + gauge::kRadius + gauge::kNumberRise);
-  centre(s->unit, right + gauge::kRadius, bottom + gauge::kRadius - gauge::kUnitDrop);
+
+  // DEBUG OVERRIDE
+  // UI units, tune by eye
+  // Placeholder value until proper logic implementation
+  // Worked for 1440p and 1080p
+  constexpr float kTextNudge = 2.0f;
+  centre(s->number, right + gauge::kRadius - kTextNudge, bottom + gauge::kRadius + gauge::kNumberRise);
+  centre(s->unit, right + gauge::kRadius - kTextNudge, bottom + gauge::kRadius - gauge::kUnitDrop);
 
   if (first) {
     s->lastMs = nowMs;
