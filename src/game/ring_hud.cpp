@@ -139,13 +139,6 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
     s->shownSpeed = speed;
     s->textMs = nowMs;
   }
-  // DEBUG OVERRIDE
-  // constexpr int kWideNumberOverride = 38;
-  // constexpr int kNumberOverride = 38;
-  
-  // setLabel(s->number, std::to_string(s->shownSpeed),
-  //          s->shownSpeed > 99 ? kWideNumberOverride : kNumberOverride);
-
   setLabel(s->number, std::to_string(s->shownSpeed),
            s->shownSpeed > 99 ? settings.wideNumberPoints : settings.numberPoints);
   setLabel(s->unit, unitText(s->units), gauge::kUnitPoints);
@@ -155,10 +148,7 @@ bool RingHud::tick(std::uintptr_t minimap, std::optional<float> mps, float limit
   const float bottom = margins.bottom < 0 ? kDefaultMargin : static_cast<float>(margins.bottom);
   place(s->ring, right, bottom);
 
-  // DEBUG OVERRIDE
-  // UI units, tune by eye
-  // Placeholder value until proper logic implementation
-  // Worked for 1440p and 1080p
+  // The texts sit 2 UI units right of the ring's centre.
   constexpr float kTextNudge = 2.0f;
   centre(s->number, right + gauge::kRadius - kTextNudge, bottom + gauge::kRadius + gauge::kNumberRise);
   centre(s->unit, right + gauge::kRadius - kTextNudge, bottom + gauge::kRadius - gauge::kUnitDrop);
