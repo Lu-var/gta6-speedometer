@@ -7,6 +7,10 @@
 A speed ring in **mph** or **km/h** in the bottom right corner of the minimap while you drive. The bar turns pink
 when you go over the road's speed limit.
 
+> **This mod is vibecoded.** The code was made with AI (Claude). I test it in my own game, but not on every
+> runner and setup, so expect a bug here and there. Use it at your own risk, and please
+> [open an issue](../../issues) if something looks wrong.
+
 There are five versions. Pick one:
 
 | Download | Units | Speed limit sign | Settings app on the in-game phone |
