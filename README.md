@@ -22,6 +22,8 @@ out all the time or turn it off.
 
 ## Install
 
+### Windows
+
 1. Close the game.
 2. Download one of the five zips from the [latest release](../../releases/latest) and open it.
 3. Copy the `.asi` file into your runner's `mods` folder:
@@ -37,13 +39,18 @@ out all the time or turn it off.
 Use only one version at a time. When you change to another version, delete the old `.asi` file first. If two are
 installed, only one of them works.
 
-**To remove it,** delete the `.asi` file. Your saves are never touched.
+**To remove a Windows version,** delete the `.asi` file. Your saves are never touched.
 
-### PengVIn on Linux
+### Linux with PengVIn
 
-Build the native mod with `tools/build-linux.sh`, then copy the resulting `build-linux/speedometer/` folder into the mods directory configured in PengVIn. Enable **Speedometer** in the launcher's **Mods** tab. The upstream phone settings app is included; settings are also available in PengVIn's Mods menu.
+PengVIn uses a separate native package instead of the Windows `.asi` files. Build it with
+`tools/build-linux.sh`, then copy the generated `build-linux/speedometer/` folder into the mods directory configured
+in PengVIn. Enable **Speedometer** in the launcher. On Linux, settings are available in PengVIn's Mods menu and
+through the in-game phone app.
 
-Tested in game on Linux: the speedometer, the speed limit sign and the phone settings app all work.
+Linux support requires PengVIn mod ABI 1.6 or newer. It currently uses the phone-app edition with mph/km/h switching,
+the road-limit sign, and PengVIn settings. The native Linux package is tested against GTA VI build 1.0.2.1.
+To remove it, disable Speedometer in PengVIn and delete its `speedometer/` folder from the configured mods directory.
 
 ## Does it work with my runner?
 
@@ -70,15 +77,16 @@ If nothing shows up, check `Speedometer\Speedometer.log` (Windows) or `mods/.pen
 
 ### On the in-game phone
 
-Only in `SpeedometerPhone`. Open your phone and go to the last app, **Speedometer**, after Settings. You can change the units, when the speed
-limit sign shows, the simplified speedometer and how often the speed updates. Changes work at once and are saved.
+Available in `SpeedometerPhone` on Windows and in the Linux PengVIn package. Open your phone and go to the last app,
+**Speedometer**, after Settings. You can change the units, when the speed limit sign shows, the simplified
+speedometer and how often the speed updates. Changes work at once and are saved.
 
 Use the arrows or the d-pad to move, Space, Enter, left click or A to choose, and Backspace, Esc, right click or B to
 go back. The battery warning is only for show: the mod does not touch your phone's battery.
 
 If the app cannot be added, the speedometer still works and the log says why.
 
-### In a file (every version)
+### In a file (every Windows version)
 
 The first run creates `Speedometer\Speedometer.ini` in the `mods` folder. Saving the file changes the
 speedometer while you play.
